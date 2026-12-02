@@ -3,6 +3,7 @@ import SwiftUI
 struct RideRowCard: View {
     let ride: Ride
     var compactDate: Bool = false
+    var isLive: Bool = false
     let onSelect: () -> Void
     let onDelete: () -> Void
 
@@ -12,7 +13,7 @@ struct RideRowCard: View {
         SurfaceCard(
             cornerRadius: AppTheme.Radius.tile,
             padding: compactDate ? 13 : 16,
-            tint: isHovering ? AppTheme.Accent.sky : nil
+            tint: isLive ? AppTheme.Accent.emerald : (isHovering ? AppTheme.Accent.sky : nil)
         ) {
             HStack(spacing: 14) {
                 if compactDate {
@@ -29,6 +30,20 @@ struct RideRowCard: View {
                                 : ride.date.formatted(date: .abbreviated, time: .shortened)
                         )
                             .font(.headline)
+
+                        if isLive {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(AppTheme.Accent.emerald)
+                                    .frame(width: 6, height: 6)
+                                Text("Live")
+                            }
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(AppTheme.Accent.emerald)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(AppTheme.Accent.emerald.opacity(0.14), in: Capsule())
+                        }
 
                         if ride.wasPassive == true {
                             Text("Passive")
@@ -126,18 +141,20 @@ struct RideRowCard: View {
                         .monospacedDigit()
                 }
 
-                Button(role: .destructive, action: onDelete) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(isHovering ? AppTheme.Accent.coral : .secondary)
-                        .frame(width: 30, height: 30)
-                        .background(
-                            isHovering ? AppTheme.Accent.coral.opacity(0.12) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        )
+                if !isLive {
+                    Button(role: .destructive, action: onDelete) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(isHovering ? AppTheme.Accent.coral : .secondary)
+                            .frame(width: 30, height: 30)
+                            .background(
+                                isHovering ? AppTheme.Accent.coral.opacity(0.12) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help("Delete workout")
                 }
-                .buttonStyle(.plain)
-                .help("Delete workout")
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))

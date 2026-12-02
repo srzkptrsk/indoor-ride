@@ -19,6 +19,7 @@ final class HistoryViewModel {
     private let preferences: AppPreferences
 
     private(set) var rides: [Ride] = []
+    private(set) var liveRide: Ride?
     private(set) var storageError: String?
     var searchText = ""
 
@@ -70,10 +71,27 @@ final class HistoryViewModel {
         load()
     }
 
+    var displayedRides: [Ride] {
+        guard let liveRide else { return rides }
+        if rides.contains(where: { $0.id == liveRide.id }) {
+            return rides
+        }
+        return [liveRide] + rides
+    }
+
+    func setLiveRide(_ ride: Ride?) {
+        guard liveRide != ride else { return }
+        liveRide = ride
+    }
+
+    func isLiveRide(_ ride: Ride) -> Bool {
+        liveRide?.id == ride.id
+    }
+
     var filteredRides: [Ride] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return rides }
-        return rides.filter { ride in
+        guard !query.isEmpty else { return displayedRides }
+        return displayedRides.filter { ride in
             ride.device.localizedCaseInsensitiveContains(query)
                 || ride.date.formatted(date: .abbreviated, time: .shortened).localizedCaseInsensitiveContains(query)
         }
@@ -106,11 +124,11 @@ final class HistoryViewModel {
     }
 
     var activeDaysCount: Int {
-        HistoryDayGroup.group(rides).count
+        HistoryDayGroup.group(displayedRides).count
     }
 
     var totalMeters: Int {
-        rides.reduce(0) { $0 + $1.meters }
+        displayedRides.reduce(0) { $0 + $1.meters }
     }
 
     var totalKilometers: Double {
@@ -118,19 +136,19 @@ final class HistoryViewModel {
     }
 
     var totalSeconds: Int {
-        rides.reduce(0) { $0 + $1.seconds }
+        displayedRides.reduce(0) { $0 + $1.seconds }
     }
 
     var bestPeakPower: Int? {
-        rides.compactMap(\.peakPower).max()
+        displayedRides.compactMap(\.peakPower).max()
     }
 
     var bestPeakSpeed: Double? {
-        rides.compactMap(\.peakSpeed).max()
+        displayedRides.compactMap(\.peakSpeed).max()
     }
 
     var recentChartDays: [HistoryDayGroup] {
-        Array(HistoryDayGroup.group(rides).prefix(14).reversed())
+        Array(HistoryDayGroup.group(displayedRides).prefix(14).reversed())
     }
 
     func load() {

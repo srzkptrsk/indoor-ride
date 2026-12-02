@@ -40,6 +40,7 @@ final class WorkoutViewModel {
     @ObservationIgnored private var idleTrainerSpeedIntegrator = SpeedDistanceIntegrator()
     @ObservationIgnored private var idleEnergyIntegrator = EnergyIntegrator()
 
+    @ObservationIgnored private var activeSessionID: UUID?
     @ObservationIgnored private var sessionStartDate: Date?
     @ObservationIgnored private var accumulatedActiveSeconds: TimeInterval = 0
     @ObservationIgnored private var activeSegmentStart: Date?
@@ -80,7 +81,10 @@ final class WorkoutViewModel {
 
     var speedDistanceMode: SpeedDistanceMode {
         get { preferences.speedDistanceMode }
-        set { preferences.speedDistanceMode = newValue }
+        set {
+            preferences.speedDistanceMode = newValue
+            syncLiveRideToHistory()
+        }
     }
 
     var selectedTelemetrySeriesRaw: String {
@@ -391,6 +395,7 @@ final class WorkoutViewModel {
         }
 
         sessionSeconds = currentElapsedSeconds(at: now)
+        syncLiveRideToHistory()
     }
 
     private func updatePassiveIdleCountdown(at now: Date, isMoving: Bool) {
@@ -452,6 +457,7 @@ final class WorkoutViewModel {
             resumeActiveTimer(at: now)
         }
         sessionSeconds = currentElapsedSeconds(at: now)
+        syncLiveRideToHistory()
     }
 
     private func handleControlEvent(_ event: FTMSControlPoint.Event) {
@@ -606,6 +612,7 @@ final class WorkoutViewModel {
 
                 sessionSeconds = currentElapsedSeconds(at: now)
                 recordTrackPointIfNeeded(force: false)
+                syncLiveRideToHistory()
             }
         }
 
@@ -703,9 +710,11 @@ final class WorkoutViewModel {
         recordedTrackPoints = []
         lastRecordedTrackSecond = -Self.trackRecordIntervalSeconds
 
+        activeSessionID = UUID()
         sessionStartDate = now
         isPassiveSession = passive
         isRecording = true
+        history.setLiveRide(nil)
 
         if autoPauseEnabled && !isCurrentlyPedaling {
             activeSegmentStart = nil
@@ -736,16 +745,17 @@ final class WorkoutViewModel {
         if !isPaused && duration > 0 {
             recordTrackPointIfNeeded(force: true)
         }
+        let sessionID = activeSessionID ?? UUID()
         let meters = sessionMeters
         let trackSnapshot = recordedTrackPoints
         var effectiveNotice = notice
 
+        history.setLiveRide(nil)
+
         if meters > Self.minimumRecordedMeters {
-            let finalCalories: Int? = switch preferences.speedDistanceMode {
-            case .powerPhysics: powerIntegratedKcal
-            case .trainerSpeed, .trainerCounter: sessionCalories ?? trainer.metrics.calories
-            }
+            let finalCalories = currentSessionCalories()
             let ride = Ride(
+                id: sessionID,
                 date: startDate,
                 device: trainer.connectionState.deviceName,
                 meters: meters,
@@ -769,6 +779,7 @@ final class WorkoutViewModel {
         }
 
         // Reset session metrics cleanly to zero for the next ride.
+        activeSessionID = nil
         sessionStartDate = nil
         activeSegmentStart = nil
         accumulatedActiveSeconds = 0
@@ -798,6 +809,40 @@ final class WorkoutViewModel {
         if let effectiveNotice {
             setSessionNotice(effectiveNotice)
         }
+    }
+
+    private func currentSessionCalories() -> Int? {
+        switch preferences.speedDistanceMode {
+        case .powerPhysics: powerIntegratedKcal
+        case .trainerSpeed, .trainerCounter: sessionCalories ?? trainer.metrics.calories
+        }
+    }
+
+    private func syncLiveRideToHistory() {
+        guard isRecording,
+              let sessionID = activeSessionID,
+              let startDate = sessionStartDate,
+              sessionMeters > Self.minimumRecordedMeters else {
+            history.setLiveRide(nil)
+            return
+        }
+
+        let liveRide = Ride(
+            id: sessionID,
+            date: startDate,
+            device: trainer.connectionState.deviceName,
+            meters: sessionMeters,
+            seconds: sessionSeconds,
+            peakPower: peakPower,
+            peakSpeed: activePeakSpeed,
+            averageSpeed: sessionAverageSpeedKmh,
+            averagePower: liveAveragePower,
+            averageCadence: liveAverageCadence,
+            calories: currentSessionCalories(),
+            wasPassive: isPassiveSession ? true : nil,
+            hasTrack: !recordedTrackPoints.isEmpty ? true : nil
+        )
+        history.setLiveRide(liveRide)
     }
 
     private func setSessionNotice(_ message: String) {

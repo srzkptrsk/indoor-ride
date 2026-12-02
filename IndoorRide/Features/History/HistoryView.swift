@@ -21,7 +21,7 @@ struct HistoryView: View {
                         if viewModel.showSummaryCard {
                             HistorySummaryHeader(
                                 totalMeters: viewModel.totalMeters,
-                                workoutCount: viewModel.rides.count,
+                                workoutCount: viewModel.displayedRides.count,
                                 activeDaysCount: viewModel.activeDaysCount,
                                 totalSeconds: viewModel.totalSeconds,
                                 bestPeakPower: viewModel.bestPeakPower
@@ -39,9 +39,9 @@ struct HistoryView: View {
                             errorBanner(error)
                         }
 
-                        if !viewModel.rides.isEmpty && viewModel.showCalendarCard {
+                        if !viewModel.displayedRides.isEmpty && viewModel.showCalendarCard {
                             HistoryCalendarCard(
-                                rides: viewModel.rides,
+                                rides: viewModel.displayedRides,
                                 emojiConfig: viewModel.calendarEmojiConfig,
                                 selectedDay: highlightedCalendarDay,
                                 onSelectDay: { day in
@@ -74,7 +74,7 @@ struct HistoryView: View {
                                 }
                         }
 
-                        if viewModel.rides.isEmpty {
+                        if viewModel.displayedRides.isEmpty {
                             emptyState
                         } else {
                             filterControls
@@ -99,14 +99,20 @@ struct HistoryView: View {
                                         HistoryDaySection(
                                             group: group,
                                             emojiConfig: viewModel.calendarEmojiConfig,
+                                            liveRideID: viewModel.liveRide?.id,
                                             isExpanded: isDayExpanded(group),
                                             onToggleExpanded: {
                                                 toggleDayExpanded(group)
                                             },
                                             onSelectRide: { ride in
-                                                selectedRideID = ride.id
+                                                if viewModel.isLiveRide(ride) {
+                                                    onGoToWorkout()
+                                                } else {
+                                                    selectedRideID = ride.id
+                                                }
                                             },
                                             onDeleteRide: { ride in
+                                                guard !viewModel.isLiveRide(ride) else { return }
                                                 ridePendingDeletion = ride
                                             }
                                         )

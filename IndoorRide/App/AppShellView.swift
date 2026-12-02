@@ -80,8 +80,8 @@ struct AppShellView: View {
                         Circle()
                             .fill(AppTheme.Accent.emerald)
                             .frame(width: 8, height: 8)
-                    } else if section == .history && !container.historyViewModel.rides.isEmpty {
-                        Text("\(container.historyViewModel.rides.count)")
+                    } else if section == .history && !container.historyViewModel.displayedRides.isEmpty {
+                        Text("\(container.historyViewModel.displayedRides.count)")
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 6)

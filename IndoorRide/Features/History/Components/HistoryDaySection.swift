@@ -3,6 +3,7 @@ import SwiftUI
 struct HistoryDaySection: View {
     let group: HistoryDayGroup
     let emojiConfig: CalendarEmojiConfig
+    var liveRideID: UUID? = nil
     let isExpanded: Bool
     let onToggleExpanded: () -> Void
     let onSelectRide: (Ride) -> Void
@@ -22,6 +23,7 @@ struct HistoryDaySection: View {
                         RideRowCard(
                             ride: ride,
                             compactDate: true,
+                            isLive: ride.id == liveRideID,
                             onSelect: { onSelectRide(ride) },
                             onDelete: { onDeleteRide(ride) }
                         )
