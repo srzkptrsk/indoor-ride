@@ -79,6 +79,11 @@ final class WorkoutViewModel {
         }
     }
 
+    var splitWorkoutsAtMidnight: Bool {
+        get { preferences.splitWorkoutsAtMidnight }
+        set { preferences.splitWorkoutsAtMidnight = newValue }
+    }
+
     var speedDistanceMode: SpeedDistanceMode {
         get { preferences.speedDistanceMode }
         set {
@@ -385,6 +390,8 @@ final class WorkoutViewModel {
 
         guard isRecording else { return }
 
+        splitSessionAtMidnightIfNeeded(at: now)
+
         if autoPauseEnabled && trainer.isTelemetryStale && !isPaused {
             pauseActiveTimer(at: now)
         }
@@ -539,6 +546,8 @@ final class WorkoutViewModel {
         }
 
         if isRecording {
+            splitSessionAtMidnightIfNeeded(at: now)
+
             if autoPauseEnabled {
                 if moving {
                     resumeActiveTimer(at: now)
@@ -737,9 +746,8 @@ final class WorkoutViewModel {
         }
     }
 
-    private func finishLocalSession(notice: String?) {
+    private func finishLocalSession(notice: String?, at now: Date = Date()) {
         guard let startDate = sessionStartDate else { return }
-        let now = Date()
         let duration = currentElapsedSeconds(at: now)
         sessionSeconds = duration
         if !isPaused && duration > 0 {
@@ -809,6 +817,25 @@ final class WorkoutViewModel {
         if let effectiveNotice {
             setSessionNotice(effectiveNotice)
         }
+    }
+
+    private func splitSessionAtMidnightIfNeeded(at now: Date) {
+        guard isRecording,
+              preferences.splitWorkoutsAtMidnight,
+              let startDate = sessionStartDate,
+              !Calendar.current.isDate(startDate, inSameDayAs: now) else {
+            return
+        }
+
+        let wasPassive = isPassiveSession
+        log.append(.ble, "Midnight rollover: saving previous day workout and starting new day session")
+        finishLocalSession(notice: nil, at: now)
+        beginLocalSession(passive: wasPassive, autoStarted: false, at: now)
+        setSessionNotice(
+            wasPassive
+                ? "New day started — previous ride saved, continuing in Passive Mode."
+                : "New day started — previous ride saved, continuing workout."
+        )
     }
 
     private func currentSessionCalories() -> Int? {

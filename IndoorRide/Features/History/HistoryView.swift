@@ -344,6 +344,11 @@ struct HistoryView: View {
 
             Divider()
 
+            Toggle(
+                "Split Rides at Midnight",
+                isOn: $viewModel.splitWorkoutsAtMidnight
+            )
+
             Button("Calendar Emojis & Goals…") {
                 showEmojiSettings = true
             }
@@ -361,14 +366,14 @@ struct HistoryView: View {
     }
 
     private func isDayExpanded(_ group: HistoryDayGroup) -> Bool {
-        if group.isToday() {
+        if group.isToday() || group.rides.contains(where: { viewModel.isLiveRide($0) }) {
             return collapsedTodayDay != group.day
         }
         return expandedPastDays.contains(group.day)
     }
 
     private func toggleDayExpanded(_ group: HistoryDayGroup) {
-        if group.isToday() {
+        if group.isToday() || group.rides.contains(where: { viewModel.isLiveRide($0) }) {
             if collapsedTodayDay == group.day {
                 collapsedTodayDay = nil
             } else {

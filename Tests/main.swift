@@ -455,9 +455,12 @@ MainActor.assumeIsolated {
     defer { emojiDefaults.removePersistentDomain(forName: emojiSuite) }
     let prefs = AppPreferences(defaults: emojiDefaults)
     check(prefs.calendarEmojiConfig == .recommendedDefaults, "default calendarEmojiConfig")
+    check(prefs.splitWorkoutsAtMidnight == true, "default splitWorkoutsAtMidnight")
     prefs.calendarEmojiConfig = customEmojis
+    prefs.splitWorkoutsAtMidnight = false
     let reloaded = AppPreferences(defaults: emojiDefaults)
     check(reloaded.calendarEmojiConfig == customEmojis, "persisted custom calendarEmojiConfig")
+    check(reloaded.splitWorkoutsAtMidnight == false, "persisted splitWorkoutsAtMidnight")
 }
 
 var mondayCal = Calendar(identifier: .gregorian)

@@ -58,6 +58,11 @@ final class HistoryViewModel {
         set { preferences.calendarEmojiConfig = newValue }
     }
 
+    var splitWorkoutsAtMidnight: Bool {
+        get { preferences.splitWorkoutsAtMidnight }
+        set { preferences.splitWorkoutsAtMidnight = newValue }
+    }
+
     init(
         repository: any RideRepository,
         trackRepository: any RideTrackRepository = JSONFileRideTrackRepository(),

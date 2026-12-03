@@ -7,6 +7,7 @@ final class AppPreferences {
     private enum Key {
         static let passiveMode = "pref.passiveMode"
         static let autoPause = "pref.autoPause"
+        static let splitWorkoutsAtMidnight = "pref.splitWorkoutsAtMidnight"
         static let speedDistanceMode = "pref.speedDistanceMode"
         static let riderWeightKg = "pref.riderWeightKg"
         static let telemetrySeries = "pref.telemetrySeries"
@@ -27,6 +28,10 @@ final class AppPreferences {
 
     var autoPause: Bool {
         didSet { defaults.set(autoPause, forKey: Key.autoPause) }
+    }
+
+    var splitWorkoutsAtMidnight: Bool {
+        didSet { defaults.set(splitWorkoutsAtMidnight, forKey: Key.splitWorkoutsAtMidnight) }
     }
 
     var speedDistanceMode: SpeedDistanceMode {
@@ -87,6 +92,11 @@ final class AppPreferences {
             self.autoPause = true
         } else {
             self.autoPause = defaults.bool(forKey: Key.autoPause)
+        }
+        if defaults.object(forKey: Key.splitWorkoutsAtMidnight) == nil {
+            self.splitWorkoutsAtMidnight = true
+        } else {
+            self.splitWorkoutsAtMidnight = defaults.bool(forKey: Key.splitWorkoutsAtMidnight)
         }
         self.speedDistanceMode = defaults.string(forKey: Key.speedDistanceMode)
             .flatMap(SpeedDistanceMode.init(rawValue:)) ?? .powerPhysics
