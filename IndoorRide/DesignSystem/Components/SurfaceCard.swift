@@ -4,6 +4,7 @@ struct SurfaceCard<Content: View>: View {
     var cornerRadius: CGFloat = AppTheme.Radius.card
     var padding: CGFloat = 16
     var tint: Color? = nil
+    var tintOpacity: Double = 0.11
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -17,7 +18,7 @@ struct SurfaceCard<Content: View>: View {
                             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                                 .fill(
                                     LinearGradient(
-                                        colors: [tint.opacity(0.11), tint.opacity(0.02)],
+                                        colors: [tint.opacity(tintOpacity), tint.opacity(tintOpacity * 0.18)],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     )
@@ -27,11 +28,12 @@ struct SurfaceCard<Content: View>: View {
                     .overlay {
                         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                             .strokeBorder(
-                                tint?.opacity(0.24) ?? AppTheme.cardBorder,
+                                AppTheme.cardBorderGradient(tint: tint),
                                 lineWidth: 1
                             )
                     }
-                    .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+                    .shadow(color: Color.black.opacity(0.035), radius: 2, x: 0, y: 1)
+                    .shadow(color: (tint ?? Color.black).opacity(tint == nil ? 0.065 : 0.08), radius: 12, x: 0, y: 5)
             }
     }
 }

@@ -62,12 +62,12 @@ struct RideRowCard: View {
                         }
 
                         if ride.healthExported == true {
-                            Label("iCloud", systemImage: "heart.fill")
+                            Label(".FIT", systemImage: "checkmark.circle.fill")
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(AppTheme.Accent.crimson)
+                                .foregroundStyle(AppTheme.Accent.emerald)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(AppTheme.Accent.crimson.opacity(0.11), in: Capsule())
+                                .background(AppTheme.Accent.emerald.opacity(0.11), in: Capsule())
                         }
                     }
 

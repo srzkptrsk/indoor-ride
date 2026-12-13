@@ -12,6 +12,7 @@ struct HistoryView: View {
     @State private var collapsedTodayDay: Date?
     @State private var highlightedCalendarDay: Date?
     @State private var showEmojiSettings = false
+    @State private var confirmResetPeakPower = false
 
     var body: some View {
         NavigationStack {
@@ -21,12 +22,17 @@ struct HistoryView: View {
                         if viewModel.showSummaryCard {
                             HistorySummaryHeader(
                                 totalMeters: viewModel.totalMeters,
-                                workoutCount: viewModel.displayedRides.count,
-                                activeDaysCount: viewModel.activeDaysCount,
+                                streak: viewModel.streak,
                                 totalSeconds: viewModel.totalSeconds,
                                 bestPeakPower: viewModel.bestPeakPower
                             )
                             .contextMenu {
+                                if viewModel.bestPeakPower != nil {
+                                    Button("Clear Best Peak Power…", role: .destructive) {
+                                        confirmResetPeakPower = true
+                                    }
+                                    Divider()
+                                }
                                 Button("Hide Summary Metrics") {
                                     withAnimation(.easeInOut(duration: 0.2)) {
                                         viewModel.showSummaryCard = false
@@ -135,7 +141,7 @@ struct HistoryView: View {
                 if let ride = viewModel.ride(withID: rideID) {
                     RideDetailView(
                         ride: ride,
-                        points: viewModel.loadTrackPoints(for: ride),
+                        loadTrackPoints: { viewModel.loadTrackPoints(for: ride) },
                         healthSync: viewModel.healthSync,
                         onExportToHealth: {
                             try viewModel.exportToHealth(ride: ride)
@@ -177,6 +183,14 @@ struct HistoryView: View {
             }
         } message: {
             Text("This workout will be permanently removed from local history.")
+        }
+        .confirmationDialog("Clear Best Peak Power?", isPresented: $confirmResetPeakPower) {
+            Button("Clear Peak Power", role: .destructive) {
+                viewModel.resetBestPeakPower()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This clears saved peak power values from past rides while keeping all workouts, distances, and times intact.")
         }
     }
 

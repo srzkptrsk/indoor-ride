@@ -34,7 +34,22 @@ enum AppTheme {
     }
 
     static var cardBorder: Color {
-        Color.primary.opacity(0.08)
+        Color.primary.opacity(0.085)
+    }
+
+    static func cardBorderGradient(tint: Color? = nil) -> LinearGradient {
+        if let tint {
+            return LinearGradient(
+                colors: [tint.opacity(0.36), tint.opacity(0.14)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        return LinearGradient(
+            colors: [Color.primary.opacity(0.13), Color.primary.opacity(0.055)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 
     static var brandGradient: LinearGradient {

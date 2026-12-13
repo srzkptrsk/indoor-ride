@@ -31,7 +31,8 @@ struct IndoorRideApp: App {
         Settings {
             AppSettingsView(
                 preferences: container.preferences,
-                workout: container.workoutViewModel
+                workout: container.workoutViewModel,
+                history: container.historyViewModel
             )
         }
     }
@@ -62,6 +63,9 @@ struct IndoorRideApp: App {
 private struct AppSettingsView: View {
     @Bindable var preferences: AppPreferences
     @Bindable var workout: WorkoutViewModel
+    @Bindable var history: HistoryViewModel
+
+    @State private var confirmResetPeakPower = false
 
     var body: some View {
         Form {
@@ -104,9 +108,41 @@ private struct AppSettingsView: View {
                     }
                 }
             }
+
+            Section("History & Stats") {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Best Peak Power")
+                        Text(
+                            history.bestPeakPower.map { "Current record: \($0) W" }
+                                ?? "No peak power recorded"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                    }
+                    Spacer()
+                    Button("Clear", role: .destructive) {
+                        confirmResetPeakPower = true
+                    }
+                    .disabled(history.bestPeakPower == nil)
+                }
+
+                Text("Clears saved peak power values from past workouts so a fresh record starts from new rides.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
+        .confirmationDialog("Clear Best Peak Power?", isPresented: $confirmResetPeakPower) {
+            Button("Clear Peak Power", role: .destructive) {
+                history.resetBestPeakPower()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This clears saved peak power values from past rides while keeping all workouts, distances, and times intact.")
+        }
     }
 }

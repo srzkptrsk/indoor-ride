@@ -487,4 +487,133 @@ let todayGroups = HistoryDayGroup.group(calRides, calendar: mondayCal)
 check(todayGroups[0].isToday(relativeTo: nov30, calendar: mondayCal) == true, "Nov 30 group isToday")
 check(todayGroups[1].isToday(relativeTo: nov30, calendar: mondayCal) == false, "Nov 28 group not isToday")
 
-print("PASS: FTMS parser, split-packet merging, control point, distance trackers, physics, tracks & analytics, TCX export, Garmin FIT v2.0 binary export, emoji activity calendar, daily history grouping, legacy Ride JSON + repository, preferences, and formatters.")
+// 16. RideStreak calculation (active today, active yesterday, broken streak, longest streak, multi-ride day)
+let emptyStreak = RideStreak.compute(from: [], referenceDate: nov30, calendar: mondayCal)
+check(emptyStreak == RideStreak(current: 0, longest: 0, isActiveToday: false), "empty streak")
+
+let nov25 = mondayCal.date(from: DateComponents(year: 2026, month: 11, day: 25, hour: 10))!
+let nov26 = mondayCal.date(from: DateComponents(year: 2026, month: 11, day: 26, hour: 10))!
+let nov29 = mondayCal.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 18))!
+let nov29Second = mondayCal.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 20))!
+let activeTodayRides = [
+    Ride(date: nov28, device: "OVICX", meters: 5_000, seconds: 900),
+    Ride(date: nov29, device: "OVICX", meters: 5_000, seconds: 900),
+    Ride(date: nov29Second, device: "OVICX", meters: 3_000, seconds: 600),
+    Ride(date: nov30, device: "OVICX", meters: 6_000, seconds: 1_000)
+]
+let sActiveToday = RideStreak.compute(from: activeTodayRides, referenceDate: nov30, calendar: mondayCal)
+check(sActiveToday == RideStreak(current: 3, longest: 3, isActiveToday: true), "3-day streak ending today, got \(sActiveToday)")
+
+let activeYesterdayRides = [
+    Ride(date: nov28, device: "OVICX", meters: 5_000, seconds: 900),
+    Ride(date: nov29, device: "OVICX", meters: 5_000, seconds: 900)
+]
+let sActiveYesterday = RideStreak.compute(from: activeYesterdayRides, referenceDate: nov30, calendar: mondayCal)
+check(sActiveYesterday == RideStreak(current: 2, longest: 2, isActiveToday: false), "2-day streak alive from yesterday, got \(sActiveYesterday)")
+
+let brokenWithBestRides = [
+    Ride(date: nov25, device: "OVICX", meters: 5_000, seconds: 900),
+    Ride(date: nov26, device: "OVICX", meters: 5_000, seconds: 900),
+    Ride(date: nov27, device: "OVICX", meters: 5_000, seconds: 900),
+    Ride(date: nov28, device: "OVICX", meters: 5_000, seconds: 900),
+    Ride(date: nov30, device: "OVICX", meters: 6_000, seconds: 1_000)
+]
+let sBroken = RideStreak.compute(from: brokenWithBestRides, referenceDate: nov30, calendar: mondayCal)
+check(sBroken == RideStreak(current: 1, longest: 4, isActiveToday: true), "1-day current streak with 4-day best, got \(sBroken)")
+
+let expiredRides = [
+    Ride(date: nov25, device: "OVICX", meters: 5_000, seconds: 900),
+    Ride(date: nov26, device: "OVICX", meters: 5_000, seconds: 900),
+    Ride(date: nov27, device: "OVICX", meters: 5_000, seconds: 900)
+]
+let sExpired = RideStreak.compute(from: expiredRides, referenceDate: nov30, calendar: mondayCal)
+check(sExpired == RideStreak(current: 0, longest: 3, isActiveToday: false), "expired streak is 0 with best 3, got \(sExpired)")
+
+// 17. TelemetrySanitizer (resistance oscillation 6-10-20-5-1-20 & power spike protection)
+var sanitizer = TelemetrySanitizer()
+let st0 = Date(timeIntervalSince1970: 10_000)
+var maxConfirmedPeak = 0
+
+// Establish steady baseline at resistance 6, ~80 W
+for i in 0..<3 {
+    let out = sanitizer.sanitize(BikeData(cadence: 65, resistance: 6, power: 80 + i), at: st0.addingTimeInterval(Double(i)))
+    check(out.data.resistance == 6 && !out.resistanceGlitchDetected && !out.powerSpikeDetected, "steady baseline \(i)")
+    if let peak = out.confirmedPeakPower { maxConfirmedPeak = max(maxConfirmedPeak, peak) }
+}
+check(maxConfirmedPeak == 81, "3-sample median peak is 81W, got \(maxConfirmedPeak)")
+
+// Simulate wild resistance oscillation after stop/resume: 10, 20, 5, 1, 20 with bogus power spikes
+let glitchSequence: [(res: Int, pwr: Int)] = [(10, 180), (20, 490), (5, 70), (1, 18), (20, 540)]
+for (offset, pair) in glitchSequence.enumerated() {
+    let out = sanitizer.sanitize(
+        BikeData(cadence: 65, resistance: pair.res, power: pair.pwr),
+        at: st0.addingTimeInterval(Double(10 + offset))
+    )
+    check(out.resistanceGlitchDetected, "glitch detected at res=\(pair.res)")
+    check(out.data.resistance == 6, "resistance stays locked at 6 during oscillation, got \(String(describing: out.data.resistance))")
+    check((out.data.power ?? 0) < 100, "bogus power \(pair.pwr)W suppressed, got \(String(describing: out.data.power))")
+    check(out.confirmedPeakPower == nil, "glitch packet never emits peak power")
+}
+
+// Recovery back to 6
+for i in 0..<3 {
+    let out = sanitizer.sanitize(BikeData(cadence: 65, resistance: 6, power: 82), at: st0.addingTimeInterval(Double(16 + i)))
+    check(out.data.resistance == 6 && !out.resistanceGlitchDetected, "clean recovery to 6")
+}
+
+// Normal 1-click knob change 6 -> 7 -> 8 takes effect immediately
+let step7 = sanitizer.sanitize(BikeData(cadence: 65, resistance: 7, power: 95), at: st0.addingTimeInterval(20))
+check(step7.data.resistance == 7 && !step7.resistanceGlitchDetected, "1-click resistance change immediate")
+let step8 = sanitizer.sanitize(BikeData(cadence: 65, resistance: 8, power: 110), at: st0.addingTimeInterval(21))
+check(step8.data.resistance == 8 && !step8.resistanceGlitchDetected, "next 1-click change immediate")
+
+// Legitimate fast knob jump 8 -> 14 sustained for 3 packets is accepted on 3rd packet
+let jump1 = sanitizer.sanitize(BikeData(cadence: 65, resistance: 14, power: 185), at: st0.addingTimeInterval(22))
+let jump2 = sanitizer.sanitize(BikeData(cadence: 65, resistance: 14, power: 188), at: st0.addingTimeInterval(23))
+let jump3 = sanitizer.sanitize(BikeData(cadence: 65, resistance: 14, power: 190), at: st0.addingTimeInterval(24))
+check(jump1.data.resistance == 8 && jump2.data.resistance == 8, "fast jump awaits confirmation")
+check(jump3.data.resistance == 14 && !jump3.resistanceGlitchDetected, "fast jump confirmed after 3 consistent packets")
+
+// Isolated single-packet power spike (190 -> 850 -> 192) is rejected
+let spikeOut = sanitizer.sanitize(BikeData(cadence: 70, resistance: 14, power: 850), at: st0.addingTimeInterval(25))
+check(spikeOut.powerSpikeDetected && (spikeOut.data.power ?? 0) < 250 && spikeOut.confirmedPeakPower == nil, "isolated 850W spike rejected")
+
+// Negative signed16 power is clamped to 0
+let negOut = sanitizer.sanitize(BikeData(cadence: 0, resistance: 14, power: -1), at: st0.addingTimeInterval(26))
+check(negOut.data.power == 0 && negOut.confirmedPeakPower == nil, "negative power clamped to 0")
+
+// 18. WorkoutSessionClock, WorkoutMetricsAccumulator & WorkoutTrackRecorder
+var clock = WorkoutSessionClock()
+let c0 = Date(timeIntervalSince1970: 50_000)
+clock.begin(at: c0, startPaused: false)
+check(clock.refreshElapsed(at: c0.addingTimeInterval(15)) == 15, "clock counts active seconds")
+clock.pause(at: c0.addingTimeInterval(15))
+check(clock.isPaused && clock.refreshElapsed(at: c0.addingTimeInterval(45)) == 15, "clock freezes while paused")
+clock.resume(at: c0.addingTimeInterval(45))
+check(!clock.isPaused && clock.refreshElapsed(at: c0.addingTimeInterval(55)) == 25, "clock resumes from paused total")
+check(clock.updatePassiveIdle(at: c0.addingTimeInterval(60), isMoving: false) == false, "passive idle starts countdown")
+check(clock.idleFinishRemainingSeconds == 300, "passive idle remaining 300s")
+check(clock.updatePassiveIdle(at: c0.addingTimeInterval(360), isMoving: false) == true, "passive idle expires after 5 min")
+check(WorkoutSessionClock.shouldSplitAtMidnight(sessionStartDate: nov28, at: nov29, splitEnabled: true, calendar: mondayCal) == true, "midnight rollover detected")
+check(WorkoutSessionClock.shouldSplitAtMidnight(sessionStartDate: nov28, at: nov28.addingTimeInterval(300), splitEnabled: true, calendar: mondayCal) == false, "same day does not split")
+
+var acc = WorkoutMetricsAccumulator()
+acc.beginSession(baselineDistance: 100, initialMetrics: BikeData(speed: 20, cadence: 70, power: 120, calories: 10), initialDerivedSpeed: 26, at: c0)
+acc.ingestSession(data: BikeData(speed: 20, cadence: 70, distanceMeters: 150, power: 120, calories: 14), derivedSpeed: 26, confirmedPeakPower: 120, wasGlitchFiltered: false, at: c0.addingTimeInterval(1))
+acc.ingestSession(data: BikeData(speed: 45, cadence: 70, distanceMeters: 160, power: 500, calories: 15), derivedSpeed: 45, confirmedPeakPower: nil, wasGlitchFiltered: true, at: c0.addingTimeInterval(2))
+check(acc.sessionMeters(for: .trainerCounter) == 60, "trainer counter distance accumulated")
+check(acc.peakPower == 120, "glitch packet did not corrupt accumulator peakPower")
+check(acc.activePeakSpeed(for: .powerPhysics) == 26, "glitch packet did not corrupt accumulator peakSpeed")
+check(acc.sessionCalories(for: .trainerCounter, trainerCalories: 15) == 5, "trainer calories delta from baseline")
+
+var recorder = WorkoutTrackRecorder()
+recorder.recordTrackPointIfNeeded(elapsedSeconds: 0, isPaused: false, force: false, metrics: BikeData(power: 100), currentSpeedKmh: 22, sessionMeters: 0)
+recorder.recordTrackPointIfNeeded(elapsedSeconds: 1, isPaused: false, force: false, metrics: BikeData(power: 105), currentSpeedKmh: 23, sessionMeters: 6)
+recorder.recordTrackPointIfNeeded(elapsedSeconds: 2, isPaused: false, force: false, metrics: BikeData(power: 110), currentSpeedKmh: 24, sessionMeters: 12)
+check(recorder.recordedTrackPoints.count == 2 && recorder.recordedTrackPoints.last?.t == 2, "track recorder throttles to 2s interval")
+recorder.appendChartSampleIfNeeded(at: c0, metrics: BikeData(power: 100), currentSpeedKmh: 22)
+recorder.appendChartSampleIfNeeded(at: c0.addingTimeInterval(0.3), metrics: BikeData(power: 105), currentSpeedKmh: 23)
+recorder.appendChartSampleIfNeeded(at: c0.addingTimeInterval(1.0), metrics: BikeData(power: 110), currentSpeedKmh: 24)
+check(recorder.samples.count == 2, "chart recorder throttles to 0.8s interval")
+
+print("PASS: FTMS parser, split-packet merging, control point, telemetry sanitizer, workout clock/accumulator/recorder, distance trackers, physics, tracks & analytics, TCX export, Garmin FIT v2.0 binary export, emoji activity calendar, day streak, daily history grouping, legacy Ride JSON + repository, preferences, and formatters.")

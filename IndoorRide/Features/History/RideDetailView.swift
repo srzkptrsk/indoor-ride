@@ -4,18 +4,20 @@ import UniformTypeIdentifiers
 
 struct RideDetailView: View {
     let ride: Ride
-    let points: [RideTrackPoint]
+    let loadTrackPoints: () -> [RideTrackPoint]
     let healthSync: HealthSyncService
     let onExportToHealth: () throws -> Void
     let onOpenHealthSync: () -> Void
     let onDelete: () -> Void
 
+    @State private var points: [RideTrackPoint] = []
+    @State private var summary: RidePerformanceSummary?
     @State private var confirmDelete = false
     @State private var statusBanner: String?
     @State private var errorBanner: String?
 
-    private var summary: RidePerformanceSummary {
-        RidePerformanceAnalyzer.analyze(ride: ride, points: points)
+    private var resolvedSummary: RidePerformanceSummary {
+        summary ?? RidePerformanceAnalyzer.analyze(ride: ride, points: points)
     }
 
     private let metricColumns = [
@@ -44,19 +46,19 @@ struct RideDetailView: View {
                 }
 
                 if points.count >= 2 {
-                    RidePerformanceChart(points: points, hasHeartRate: summary.hasHeartRate)
+                    RidePerformanceChart(points: points, hasHeartRate: resolvedSummary.hasHeartRate)
                 } else {
                     noTrackNotice
                 }
 
                 breakdownGrid
 
-                if !summary.powerZones.isEmpty || !summary.bestEfforts.isEmpty {
+                if !resolvedSummary.powerZones.isEmpty || !resolvedSummary.bestEfforts.isEmpty {
                     HStack(alignment: .top, spacing: AppTheme.Spacing.section) {
-                        if !summary.powerZones.isEmpty {
+                        if !resolvedSummary.powerZones.isEmpty {
                             powerZonesCard
                         }
-                        if !summary.bestEfforts.isEmpty {
+                        if !resolvedSummary.bestEfforts.isEmpty {
                             bestEffortsCard
                                 .frame(maxWidth: 260)
                         }
@@ -67,6 +69,11 @@ struct RideDetailView: View {
         }
         .background(AppTheme.canvasBackground)
         .navigationTitle(ride.date.formatted(date: .abbreviated, time: .shortened))
+        .task(id: ride.id) {
+            let loaded = loadTrackPoints()
+            points = loaded
+            summary = RidePerformanceAnalyzer.analyze(ride: ride, points: loaded)
+        }
         .toolbar {
             ToolbarItemGroup(placement: .automatic) {
                 healthSyncToolbarButton
@@ -118,10 +125,7 @@ struct RideDetailView: View {
                 onOpenHealthSync()
             }
         } label: {
-            Label(
-                ride.healthExported == true ? "Re-export .FIT" : "Export .FIT to iCloud",
-                systemImage: "heart.circle"
-            )
+            Label("Export .FIT", systemImage: "square.and.arrow.up")
         }
     }
 
@@ -154,12 +158,12 @@ struct RideDetailView: View {
                     }
 
                     if ride.healthExported == true {
-                        Label("FIT in iCloud", systemImage: "heart.fill")
+                        Label(".FIT", systemImage: "checkmark.circle.fill")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(AppTheme.Accent.crimson)
+                            .foregroundStyle(AppTheme.Accent.emerald)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(AppTheme.Accent.crimson.opacity(0.12), in: Capsule())
+                            .background(AppTheme.Accent.emerald.opacity(0.12), in: Capsule())
                     }
 
                     Spacer()
@@ -260,29 +264,29 @@ struct RideDetailView: View {
 
             MetricTile(
                 title: "Resistance",
-                value: MetricFormatter.number(summary.averageResistance, places: 1),
-                unit: summary.averageResistance == nil ? "" : "lvl",
+                value: MetricFormatter.number(resolvedSummary.averageResistance, places: 1),
+                unit: resolvedSummary.averageResistance == nil ? "" : "lvl",
                 icon: "dial.medium.fill",
                 accent: AppTheme.Accent.violet,
-                subtitle: summary.maxResistance.map { "Max \($0)" }
+                subtitle: resolvedSummary.maxResistance.map { "Max \($0)" }
             )
 
             MetricTile(
                 title: "Total Work",
-                value: MetricFormatter.number(summary.mechanicalWorkKJ, places: 1),
-                unit: summary.mechanicalWorkKJ == nil ? "" : "kJ",
+                value: MetricFormatter.number(resolvedSummary.mechanicalWorkKJ, places: 1),
+                unit: resolvedSummary.mechanicalWorkKJ == nil ? "" : "kJ",
                 icon: "flame.fill",
                 accent: AppTheme.Accent.coral
             )
 
-            if summary.hasHeartRate {
+            if resolvedSummary.hasHeartRate {
                 MetricTile(
                     title: "Avg Heart Rate",
-                    value: MetricFormatter.integer(summary.averageHeartRate),
+                    value: MetricFormatter.integer(resolvedSummary.averageHeartRate),
                     unit: "bpm",
                     icon: "heart.fill",
                     accent: AppTheme.Accent.crimson,
-                    subtitle: summary.maxHeartRate.map { "Max \($0)" }
+                    subtitle: resolvedSummary.maxHeartRate.map { "Max \($0)" }
                 )
             }
         }
@@ -295,7 +299,7 @@ struct RideDetailView: View {
                     .font(.subheadline.weight(.semibold))
 
                 VStack(spacing: 10) {
-                    ForEach(summary.powerZones) { zone in
+                    ForEach(resolvedSummary.powerZones) { zone in
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(zone.name)
@@ -337,7 +341,7 @@ struct RideDetailView: View {
                     .foregroundStyle(.primary)
 
                 VStack(spacing: 10) {
-                    ForEach(summary.bestEfforts) { effort in
+                    ForEach(resolvedSummary.bestEfforts) { effort in
                         HStack {
                             Text(effort.label)
                                 .font(.callout.weight(.medium))
@@ -400,7 +404,7 @@ struct RideDetailView: View {
         errorBanner = nil
         do {
             try onExportToHealth()
-            showTransientStatus("FIT exported to iCloud Drive")
+            showTransientStatus(".FIT exported")
         } catch {
             errorBanner = error.localizedDescription
         }

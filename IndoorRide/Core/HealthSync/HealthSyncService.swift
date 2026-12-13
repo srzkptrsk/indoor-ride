@@ -58,8 +58,8 @@ final class HealthSyncService {
     func chooseFolder() {
         lastError = nil
         let panel = NSOpenPanel()
-        panel.title = "Choose iCloud Drive Sync Folder"
-        panel.message = "Select or create a folder in iCloud Drive (e.g. IndoorRide). Finished workouts will be saved as .fit files for HealthFit."
+        panel.title = "Choose .FIT Export Folder"
+        panel.message = "Select or create a folder where finished workouts will be saved as .fit files."
         panel.prompt = "Select Folder"
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
@@ -203,7 +203,7 @@ enum HealthSyncError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .folderNotConfigured:
-            "Choose an iCloud Drive sync folder first."
+            "Choose an export folder first."
         }
     }
 }

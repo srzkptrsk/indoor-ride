@@ -80,13 +80,18 @@ struct AppShellView: View {
                         Circle()
                             .fill(AppTheme.Accent.emerald)
                             .frame(width: 8, height: 8)
-                    } else if section == .history && !container.historyViewModel.displayedRides.isEmpty {
-                        Text("\(container.historyViewModel.displayedRides.count)")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.primary.opacity(0.08), in: Capsule())
+                    } else if section == .history && container.historyViewModel.streak.current > 0 {
+                        HStack(spacing: 3) {
+                            Image(systemName: "flame.fill")
+                                .font(.system(size: 9, weight: .bold))
+                            Text("\(container.historyViewModel.streak.current)d")
+                                .font(.caption2.weight(.semibold))
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(AppTheme.Accent.coral)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(AppTheme.Accent.coral.opacity(0.13), in: Capsule())
                     }
                 }
                 .padding(.vertical, 4)
@@ -107,41 +112,34 @@ struct AppShellView: View {
 
     private var sidebarHealthSyncRow: some View {
         let isConfigured = container.healthSyncService.isConfigured
-        let fitCount = container.healthSyncService.exportedCount
         return Button {
             container.showHealthSync = true
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: "heart.fill")
+                Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(isConfigured ? AppTheme.Accent.crimson : .secondary)
+                    .foregroundStyle(isConfigured ? AppTheme.Accent.emerald : .secondary)
 
-                Text(isConfigured ? "Apple Health (.FIT)" : "Apple Health Sync")
+                Text("Export .FIT")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(isConfigured ? .primary : .secondary)
                     .lineLimit(1)
 
                 Spacer()
 
-                if isConfigured && fitCount > 0 {
-                    Text("\(fitCount) FIT")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(AppTheme.Accent.emerald)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(AppTheme.Accent.emerald.opacity(0.13), in: Capsule())
-                } else if isConfigured && container.healthSyncService.autoExportEnabled {
-                    Text("iCloud")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(AppTheme.Accent.emerald)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(AppTheme.Accent.emerald.opacity(0.13), in: Capsule())
+                if isConfigured {
+                    Circle()
+                        .fill(AppTheme.Accent.emerald)
+                        .frame(width: 6, height: 6)
                 }
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.vertical, 8)
+            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(AppTheme.cardBorder, lineWidth: 1)
@@ -167,6 +165,7 @@ struct AppShellView: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(AppTheme.brandGradient)
                     .frame(width: 34, height: 34)
+                    .shadow(color: AppTheme.Accent.emerald.opacity(0.32), radius: 8, x: 0, y: 3)
                 IndoorTrainerIcon(lineWidth: 1.8)
                     .foregroundStyle(.white)
                     .frame(width: 21, height: 21)

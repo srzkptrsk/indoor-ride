@@ -9,6 +9,8 @@ struct HistoryDaySection: View {
     let onSelectRide: (Ride) -> Void
     let onDeleteRide: (Ride) -> Void
 
+    @State private var isHoveringHeader = false
+
     private var dayEmoji: String? {
         emojiConfig.resolve(meters: group.totalMeters).emoji
     }
@@ -42,7 +44,12 @@ struct HistoryDaySection: View {
                 onToggleExpanded()
             }
         } label: {
-            SurfaceCard(cornerRadius: 14, padding: 14, tint: AppTheme.Accent.emerald) {
+            SurfaceCard(
+                cornerRadius: 14,
+                padding: 14,
+                tint: AppTheme.Accent.emerald,
+                tintOpacity: isHoveringHeader ? 0.16 : 0.10
+            ) {
                 HStack(spacing: 14) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -121,5 +128,10 @@ struct HistoryDaySection: View {
             }
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.15)) {
+                isHoveringHeader = hovering
+            }
+        }
     }
 }

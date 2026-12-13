@@ -132,6 +132,10 @@ final class HistoryViewModel {
         HistoryDayGroup.group(displayedRides).count
     }
 
+    var streak: RideStreak {
+        RideStreak.compute(from: displayedRides)
+    }
+
     var totalMeters: Int {
         displayedRides.reduce(0) { $0 + $1.meters }
     }
@@ -230,6 +234,17 @@ final class HistoryViewModel {
         rides.removeAll { $0.id == ride.id }
         try? trackRepository.deleteTrack(for: ride.id)
         persist()
+    }
+
+    func resetBestPeakPower() {
+        var didChange = false
+        for index in rides.indices where rides[index].peakPower != nil {
+            rides[index].peakPower = nil
+            didChange = true
+        }
+        if didChange {
+            persist()
+        }
     }
 
     private func persist() {

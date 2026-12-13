@@ -2,8 +2,7 @@ import SwiftUI
 
 struct HistorySummaryHeader: View {
     let totalMeters: Int
-    let workoutCount: Int
-    let activeDaysCount: Int
+    let streak: RideStreak
     let totalSeconds: Int
     let bestPeakPower: Int?
 
@@ -22,11 +21,12 @@ struct HistorySummaryHeader: View {
                 accent: AppTheme.Accent.emerald
             )
             MetricTile(
-                title: "Workouts",
-                value: "\(workoutCount)",
-                icon: "calendar",
-                accent: AppTheme.Accent.sky,
-                subtitle: activeDaysCount > 0 ? "\(activeDaysCount) \(activeDaysCount == 1 ? "day" : "days")" : nil
+                title: "Day Streak",
+                value: "\(streak.current)",
+                unit: streak.current == 1 ? "day" : "days",
+                icon: "flame.fill",
+                accent: streak.current > 0 ? AppTheme.Accent.coral : AppTheme.Accent.sky,
+                subtitle: streakSubtitle
             )
             MetricTile(
                 title: "Total Time",
@@ -42,5 +42,10 @@ struct HistorySummaryHeader: View {
                 accent: AppTheme.Accent.amber
             )
         }
+    }
+
+    private var streakSubtitle: String? {
+        guard streak.longest > 0 else { return nil }
+        return "Best \(streak.longest) \(streak.longest == 1 ? "day" : "days")"
     }
 }

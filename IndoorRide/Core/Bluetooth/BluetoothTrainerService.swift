@@ -23,6 +23,8 @@ final class BluetoothTrainerService: TrainerServiceProtocol {
     @ObservationIgnored private var stalenessTimer: Timer?
     @ObservationIgnored private var wantsRemembered = true
     @ObservationIgnored private var isIntentionalDisconnect = false
+    @ObservationIgnored private var telemetrySanitizer = TelemetrySanitizer()
+    @ObservationIgnored private var lastGlitchLogDate: Date = .distantPast
 
     private(set) var bluetoothState: BluetoothHardwareState = .unknown
     private(set) var connectionState: TrainerConnectionState = .disconnected
@@ -230,6 +232,7 @@ final class BluetoothTrainerService: TrainerServiceProtocol {
         connectionState = .discovering(deviceName: name)
         capabilities = TrainerCapabilities()
         metrics = BikeData()
+        telemetrySanitizer.reset()
         packetCount = 0
         lastPacketHex = "—"
         lastPacketDate = nil
@@ -405,18 +408,38 @@ final class BluetoothTrainerService: TrainerServiceProtocol {
             let parsed = try FTMSParser.parse(data)
             let now = Date()
             let hex = FTMSParser.formatHex(data)
+            let sanitized = telemetrySanitizer.sanitize(parsed, at: now)
+
+            if sanitized.resistanceGlitchDetected || sanitized.powerSpikeDetected {
+                if now.timeIntervalSince(lastGlitchLogDate) >= 2.0 {
+                    lastGlitchLogDate = now
+                    let rawRes = parsed.resistance.map(String.init) ?? "—"
+                    let cleanRes = sanitized.data.resistance.map(String.init) ?? "—"
+                    let rawPwr = parsed.power.map(String.init) ?? "—"
+                    let cleanPwr = sanitized.data.power.map(String.init) ?? "—"
+                    log.append(.telemetry, "Filtered sensor glitch (res \(rawRes)→\(cleanRes), pwr \(rawPwr)→\(cleanPwr) W)")
+                }
+            }
 
             packetCount += 1
             lastPacketDate = now
             lastPacketHex = hex
             isTelemetryStale = false
 
-            metrics = metrics.merging(parsed)
-            if let distance = parsed.distanceMeters {
+            metrics = metrics.merging(sanitized.data)
+            if let distance = sanitized.data.distanceMeters {
                 latestMachineDistance = distance
             }
 
-            onTelemetryPacket?(TelemetryPacket(data: parsed, rawHex: hex, receivedAt: now))
+            onTelemetryPacket?(
+                TelemetryPacket(
+                    data: sanitized.data,
+                    rawHex: hex,
+                    receivedAt: now,
+                    confirmedPeakPower: sanitized.confirmedPeakPower,
+                    wasGlitchFiltered: sanitized.resistanceGlitchDetected || sanitized.powerSpikeDetected
+                )
+            )
         } catch {
             log.append(.error, "Invalid FTMS packet (\(data.count) bytes)")
         }
@@ -450,6 +473,11 @@ final class BluetoothTrainerService: TrainerServiceProtocol {
         pendingInitReads = []
         capabilities = TrainerCapabilities()
         connectionState = .disconnected
+        metrics = BikeData()
+        telemetrySanitizer.reset()
+        latestMachineDistance = nil
+        lastPacketDate = nil
+        lastPacketHex = "—"
         isTelemetryStale = true
         setStatus(reason)
         log.append(.ble, reason)

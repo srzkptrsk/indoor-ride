@@ -10,6 +10,7 @@ swiftc \
   IndoorRide/Core/FTMS/DistanceTracker.swift \
   IndoorRide/Core/FTMS/CyclingPhysics.swift \
   IndoorRide/Core/FTMS/RidePerformanceAnalyzer.swift \
+  IndoorRide/Core/FTMS/TelemetrySanitizer.swift \
   IndoorRide/Core/Bluetooth/FTMSControlPoint.swift \
   IndoorRide/Core/Persistence/Ride.swift \
   IndoorRide/Core/Persistence/RideRepository.swift \
@@ -21,6 +22,9 @@ swiftc \
   IndoorRide/Core/Export/FITExporter.swift \
   IndoorRide/Features/History/HistoryDayGroup.swift \
   IndoorRide/Features/History/HistoryActivityCalendar.swift \
+  IndoorRide/Features/Workout/WorkoutSessionClock.swift \
+  IndoorRide/Features/Workout/WorkoutMetricsAccumulator.swift \
+  IndoorRide/Features/Workout/WorkoutTrackRecorder.swift \
   Tests/main.swift \
   -o "$TEMP_DIR/ftms-tests"
 "$TEMP_DIR/ftms-tests"

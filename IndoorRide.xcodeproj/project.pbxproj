@@ -17,6 +17,7 @@
 		B00000000000000000000204 /* DistanceTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000204 /* DistanceTracker.swift */; };
 		B00000000000000000000205 /* CyclingPhysics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000205 /* CyclingPhysics.swift */; };
 		B00000000000000000000206 /* RidePerformanceAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000206 /* RidePerformanceAnalyzer.swift */; };
+		B00000000000000000000207 /* TelemetrySanitizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000207 /* TelemetrySanitizer.swift */; };
 		B00000000000000000000211 /* TrainerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000211 /* TrainerModels.swift */; };
 		B00000000000000000000212 /* TrainerServiceProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000212 /* TrainerServiceProtocol.swift */; };
 		B00000000000000000000213 /* FTMSControlPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000213 /* FTMSControlPoint.swift */; };
@@ -39,6 +40,10 @@
 		B00000000000000000000315 /* IndoorTrainerIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000315 /* IndoorTrainerIcon.swift */; };
 		B00000000000000000000401 /* WorkoutViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000401 /* WorkoutViewModel.swift */; };
 		B00000000000000000000402 /* WorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000402 /* WorkoutView.swift */; };
+		B00000000000000000000403 /* WorkoutSessionClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000403 /* WorkoutSessionClock.swift */; };
+		B00000000000000000000404 /* WorkoutMetricsAccumulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000404 /* WorkoutMetricsAccumulator.swift */; };
+		B00000000000000000000405 /* WorkoutTrackRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000405 /* WorkoutTrackRecorder.swift */; };
+		B00000000000000000000406 /* WorkoutViewModel+Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000406 /* WorkoutViewModel+Presentation.swift */; };
 		B00000000000000000000411 /* HeroTelemetryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000411 /* HeroTelemetryCard.swift */; };
 		B00000000000000000000412 /* LiveTelemetryChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000412 /* LiveTelemetryChart.swift */; };
 		B00000000000000000000413 /* WorkoutControlDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000413 /* WorkoutControlDock.swift */; };
@@ -75,6 +80,7 @@
 		F00000000000000000000204 /* DistanceTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistanceTracker.swift; sourceTree = "<group>"; };
 		F00000000000000000000205 /* CyclingPhysics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CyclingPhysics.swift; sourceTree = "<group>"; };
 		F00000000000000000000206 /* RidePerformanceAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RidePerformanceAnalyzer.swift; sourceTree = "<group>"; };
+		F00000000000000000000207 /* TelemetrySanitizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetrySanitizer.swift; sourceTree = "<group>"; };
 		F00000000000000000000211 /* TrainerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainerModels.swift; sourceTree = "<group>"; };
 		F00000000000000000000212 /* TrainerServiceProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainerServiceProtocol.swift; sourceTree = "<group>"; };
 		F00000000000000000000213 /* FTMSControlPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FTMSControlPoint.swift; sourceTree = "<group>"; };
@@ -97,6 +103,10 @@
 		F00000000000000000000315 /* IndoorTrainerIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndoorTrainerIcon.swift; sourceTree = "<group>"; };
 		F00000000000000000000401 /* WorkoutViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutViewModel.swift; sourceTree = "<group>"; };
 		F00000000000000000000402 /* WorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutView.swift; sourceTree = "<group>"; };
+		F00000000000000000000403 /* WorkoutSessionClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionClock.swift; sourceTree = "<group>"; };
+		F00000000000000000000404 /* WorkoutMetricsAccumulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutMetricsAccumulator.swift; sourceTree = "<group>"; };
+		F00000000000000000000405 /* WorkoutTrackRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutTrackRecorder.swift; sourceTree = "<group>"; };
+		F00000000000000000000406 /* WorkoutViewModel+Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WorkoutViewModel+Presentation.swift"; sourceTree = "<group>"; };
 		F00000000000000000000411 /* HeroTelemetryCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeroTelemetryCard.swift; sourceTree = "<group>"; };
 		F00000000000000000000412 /* LiveTelemetryChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveTelemetryChart.swift; sourceTree = "<group>"; };
 		F00000000000000000000413 /* WorkoutControlDock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutControlDock.swift; sourceTree = "<group>"; };
@@ -194,6 +204,7 @@
 				F00000000000000000000204 /* DistanceTracker.swift */,
 				F00000000000000000000205 /* CyclingPhysics.swift */,
 				F00000000000000000000206 /* RidePerformanceAnalyzer.swift */,
+				F00000000000000000000207 /* TelemetrySanitizer.swift */,
 			);
 			path = FTMS;
 			sourceTree = "<group>";
@@ -292,6 +303,10 @@
 			isa = PBXGroup;
 			children = (
 				F00000000000000000000401 /* WorkoutViewModel.swift */,
+				F00000000000000000000406 /* WorkoutViewModel+Presentation.swift */,
+				F00000000000000000000403 /* WorkoutSessionClock.swift */,
+				F00000000000000000000404 /* WorkoutMetricsAccumulator.swift */,
+				F00000000000000000000405 /* WorkoutTrackRecorder.swift */,
 				F00000000000000000000402 /* WorkoutView.swift */,
 				G00000000000000000000402 /* Components */,
 			);
@@ -455,6 +470,7 @@
 				B00000000000000000000204 /* DistanceTracker.swift in Sources */,
 				B00000000000000000000205 /* CyclingPhysics.swift in Sources */,
 				B00000000000000000000206 /* RidePerformanceAnalyzer.swift in Sources */,
+				B00000000000000000000207 /* TelemetrySanitizer.swift in Sources */,
 				B00000000000000000000211 /* TrainerModels.swift in Sources */,
 				B00000000000000000000212 /* TrainerServiceProtocol.swift in Sources */,
 				B00000000000000000000213 /* FTMSControlPoint.swift in Sources */,
@@ -476,6 +492,10 @@
 				B00000000000000000000314 /* SignalBarsView.swift in Sources */,
 				B00000000000000000000315 /* IndoorTrainerIcon.swift in Sources */,
 				B00000000000000000000401 /* WorkoutViewModel.swift in Sources */,
+				B00000000000000000000406 /* WorkoutViewModel+Presentation.swift in Sources */,
+				B00000000000000000000403 /* WorkoutSessionClock.swift in Sources */,
+				B00000000000000000000404 /* WorkoutMetricsAccumulator.swift in Sources */,
+				B00000000000000000000405 /* WorkoutTrackRecorder.swift in Sources */,
 				B00000000000000000000402 /* WorkoutView.swift in Sources */,
 				B00000000000000000000411 /* HeroTelemetryCard.swift in Sources */,
 				B00000000000000000000412 /* LiveTelemetryChart.swift in Sources */,

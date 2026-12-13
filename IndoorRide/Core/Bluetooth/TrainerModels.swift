@@ -84,4 +84,6 @@ struct TelemetryPacket: Equatable, Sendable {
     let data: BikeData
     let rawHex: String
     let receivedAt: Date
+    var confirmedPeakPower: Int? = nil
+    var wasGlitchFiltered: Bool = false
 }
