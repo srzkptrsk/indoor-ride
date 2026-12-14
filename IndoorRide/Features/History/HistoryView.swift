@@ -2,10 +2,18 @@ import SwiftUI
 import Charts
 
 struct HistoryView: View {
+    enum Mode: String, CaseIterable, Identifiable {
+        case workouts = "Workouts"
+        case progress = "Progress"
+
+        var id: String { rawValue }
+    }
+
     @Bindable var viewModel: HistoryViewModel
     let onGoToWorkout: () -> Void
     let onOpenHealthSync: () -> Void
 
+    @State private var mode: Mode = .workouts
     @State private var selectedRideID: UUID?
     @State private var ridePendingDeletion: Ride?
     @State private var expandedPastDays: Set<Date> = []
@@ -13,127 +21,45 @@ struct HistoryView: View {
     @State private var highlightedCalendarDay: Date?
     @State private var showEmojiSettings = false
     @State private var confirmResetPeakPower = false
+    @State private var analyticsExportViewModel: AnalyticsExportViewModel?
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { scrollProxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: AppTheme.Spacing.section) {
-                        if viewModel.showSummaryCard {
-                            HistorySummaryHeader(
-                                totalMeters: viewModel.totalMeters,
-                                streak: viewModel.streak,
-                                totalSeconds: viewModel.totalSeconds,
-                                bestPeakPower: viewModel.bestPeakPower
-                            )
-                            .contextMenu {
-                                if viewModel.bestPeakPower != nil {
-                                    Button("Clear Best Peak Power…", role: .destructive) {
-                                        confirmResetPeakPower = true
-                                    }
-                                    Divider()
-                                }
-                                Button("Hide Summary Metrics") {
-                                    withAnimation(.easeInOut(duration: 0.2)) {
-                                        viewModel.showSummaryCard = false
-                                    }
-                                }
-                            }
+            Group {
+                switch mode {
+                case .workouts:
+                    workoutsListContent
+                case .progress:
+                    ProgressDashboardView(
+                        viewModel: viewModel,
+                        onSelectRide: { ride in
+                            selectedRideID = ride.id
                         }
-
-                        if let error = viewModel.storageError {
-                            errorBanner(error)
-                        }
-
-                        if !viewModel.displayedRides.isEmpty && viewModel.showCalendarCard {
-                            HistoryCalendarCard(
-                                rides: viewModel.displayedRides,
-                                emojiConfig: viewModel.calendarEmojiConfig,
-                                selectedDay: highlightedCalendarDay,
-                                onSelectDay: { day in
-                                    focusDay(day, scrollProxy: scrollProxy)
-                                },
-                                onCustomizeEmojis: {
-                                    showEmojiSettings = true
-                                }
-                            )
-                            .contextMenu {
-                                Button("Customize Emojis & Goals…") {
-                                    showEmojiSettings = true
-                                }
-                                Button("Hide Activity Calendar") {
-                                    withAnimation(.easeInOut(duration: 0.2)) {
-                                        viewModel.showCalendarCard = false
-                                    }
-                                }
-                            }
-                        }
-
-                        if viewModel.recentChartDays.count >= 2 && viewModel.showDailyDistanceChart {
-                            recentDistanceChart
-                                .contextMenu {
-                                    Button("Hide Daily Distance") {
-                                        withAnimation(.easeInOut(duration: 0.2)) {
-                                            viewModel.showDailyDistanceChart = false
-                                        }
-                                    }
-                                }
-                        }
-
-                        if viewModel.displayedRides.isEmpty {
-                            emptyState
-                        } else {
-                            filterControls
-
-                            if viewModel.dayGroups.isEmpty {
-                                SurfaceCard(padding: 36) {
-                                    VStack(spacing: 8) {
-                                        Image(systemName: "magnifyingglass")
-                                            .font(.title2)
-                                            .foregroundStyle(.secondary)
-                                        Text("No matching workouts")
-                                            .font(.headline)
-                                        Text("Try clearing your search filter.")
-                                            .font(.callout)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                }
-                            } else {
-                                LazyVStack(spacing: 14) {
-                                    ForEach(viewModel.dayGroups) { group in
-                                        HistoryDaySection(
-                                            group: group,
-                                            emojiConfig: viewModel.calendarEmojiConfig,
-                                            liveRideID: viewModel.liveRide?.id,
-                                            isExpanded: isDayExpanded(group),
-                                            onToggleExpanded: {
-                                                toggleDayExpanded(group)
-                                            },
-                                            onSelectRide: { ride in
-                                                if viewModel.isLiveRide(ride) {
-                                                    onGoToWorkout()
-                                                } else {
-                                                    selectedRideID = ride.id
-                                                }
-                                            },
-                                            onDeleteRide: { ride in
-                                                guard !viewModel.isLiveRide(ride) else { return }
-                                                ridePendingDeletion = ride
-                                            }
-                                        )
-                                        .id(group.day)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .padding(AppTheme.Spacing.pagePadding)
+                    )
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .automatic) {
-                    cardsVisibilityMenu
+                ToolbarItemGroup(placement: .automatic) {
+                    Picker("View", selection: $mode) {
+                        ForEach(Mode.allCases) { item in
+                            Text(item.rawValue).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
+                    syncHeartRateMenu
+
+                    Button {
+                        analyticsExportViewModel = viewModel.makeAnalyticsExportViewModel()
+                    } label: {
+                        Label("Export Analytics Data", systemImage: "chart.bar.doc.horizontal")
+                    }
+                    .help("Export complete workout analytics (JSON, CSV, or ZIP) for external analysis")
+
+                    if mode == .workouts {
+                        cardsVisibilityMenu
+                    }
                 }
             }
             .background(AppTheme.canvasBackground)
@@ -141,10 +67,16 @@ struct HistoryView: View {
                 if let ride = viewModel.ride(withID: rideID) {
                     RideDetailView(
                         ride: ride,
-                        loadTrackPoints: { viewModel.loadTrackPoints(for: ride) },
+                        preferences: viewModel.preferences,
+                        loadTrack: { viewModel.loadTrack(for: ride) },
+                        onLoadHeartRate: { try await viewModel.importHeartRate(for: ride) },
+                        onRecomputeFromLocalCache: { await viewModel.recomputeFromLocalCache(for: ride) },
                         healthSync: viewModel.healthSync,
                         onExportToHealth: {
                             try viewModel.exportToHealth(ride: ride)
+                        },
+                        onExportAnalytics: {
+                            analyticsExportViewModel = viewModel.makeAnalyticsExportViewModel(selectedRide: ride)
                         },
                         onOpenHealthSync: onOpenHealthSync,
                         onDelete: {
@@ -155,6 +87,10 @@ struct HistoryView: View {
                 }
             }
         }
+        .task {
+            await viewModel.backfillCachedRideMetricsIfNeeded()
+            await viewModel.checkPendingHeartRateSyncIfNeeded()
+        }
         .sheet(isPresented: $showEmojiSettings) {
             CalendarEmojiSettingsSheet(
                 config: $viewModel.calendarEmojiConfig,
@@ -162,6 +98,19 @@ struct HistoryView: View {
                     showEmojiSettings = false
                 }
             )
+        }
+        .sheet(isPresented: Binding(
+            get: { analyticsExportViewModel != nil },
+            set: { if !$0 { analyticsExportViewModel = nil } }
+        )) {
+            if let exportVM = analyticsExportViewModel {
+                AnalyticsExportSheet(
+                    viewModel: exportVM,
+                    onDismiss: {
+                        analyticsExportViewModel = nil
+                    }
+                )
+            }
         }
         .confirmationDialog(
             "Delete this workout?",
@@ -192,6 +141,182 @@ struct HistoryView: View {
         } message: {
             Text("This clears saved peak power values from past rides while keeping all workouts, distances, and times intact.")
         }
+    }
+
+    private var workoutsListContent: some View {
+        ScrollViewReader { scrollProxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.section) {
+                    if let syncMessage = viewModel.lastBatchSyncMessage {
+                        HStack(spacing: 8) {
+                            Image(systemName: "heart.fill")
+                                .foregroundStyle(AppTheme.Accent.crimson)
+                            Text(syncMessage)
+                                .font(.callout)
+                            Spacer()
+                            Button {
+                                viewModel.dismissBatchSyncMessage()
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(10)
+                        .background(AppTheme.Accent.crimson.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+
+                    if viewModel.showSummaryCard {
+                        HistorySummaryHeader(
+                            totalMeters: viewModel.totalMeters,
+                            streak: viewModel.streak,
+                            totalSeconds: viewModel.totalSeconds,
+                            bestPeakPower: viewModel.bestPeakPower
+                        )
+                        .contextMenu {
+                            if viewModel.bestPeakPower != nil {
+                                Button("Clear Best Peak Power…", role: .destructive) {
+                                    confirmResetPeakPower = true
+                                }
+                                Divider()
+                            }
+                            Button("Hide Summary Metrics") {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    viewModel.showSummaryCard = false
+                                }
+                            }
+                        }
+                    }
+
+                    if let error = viewModel.storageError {
+                        errorBanner(error)
+                    }
+
+                    if !viewModel.displayedRides.isEmpty && viewModel.showCalendarCard {
+                        HistoryCalendarCard(
+                            rides: viewModel.displayedRides,
+                            emojiConfig: viewModel.calendarEmojiConfig,
+                            selectedDay: highlightedCalendarDay,
+                            onSelectDay: { day in
+                                focusDay(day, scrollProxy: scrollProxy)
+                            },
+                            onCustomizeEmojis: {
+                                showEmojiSettings = true
+                            }
+                        )
+                        .contextMenu {
+                            Button("Customize Emojis & Goals…") {
+                                showEmojiSettings = true
+                            }
+                            Button("Hide Activity Calendar") {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    viewModel.showCalendarCard = false
+                                }
+                            }
+                        }
+                    }
+
+                    if viewModel.recentChartDays.count >= 2 && viewModel.showDailyDistanceChart {
+                        recentDistanceChart
+                            .contextMenu {
+                                Button("Hide Daily Distance") {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        viewModel.showDailyDistanceChart = false
+                                    }
+                                }
+                            }
+                    }
+
+                    if viewModel.displayedRides.isEmpty {
+                        emptyState
+                    } else {
+                        filterControls
+
+                        if viewModel.dayGroups.isEmpty {
+                            SurfaceCard(padding: 36) {
+                                VStack(spacing: 8) {
+                                    Image(systemName: "magnifyingglass")
+                                        .font(.title2)
+                                        .foregroundStyle(.secondary)
+                                    Text("No matching workouts")
+                                        .font(.headline)
+                                    Text("Try clearing your search filter.")
+                                        .font(.callout)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                        } else {
+                            LazyVStack(spacing: 14) {
+                                ForEach(viewModel.visibleDayGroups) { group in
+                                    HistoryDaySection(
+                                        group: group,
+                                        emojiConfig: viewModel.calendarEmojiConfig,
+                                        liveRideID: viewModel.liveRide?.id,
+                                        isExpanded: isDayExpanded(group),
+                                        onToggleExpanded: {
+                                            toggleDayExpanded(group)
+                                        },
+                                        onSelectRide: { ride in
+                                            if viewModel.isLiveRide(ride) {
+                                                onGoToWorkout()
+                                            } else {
+                                                selectedRideID = ride.id
+                                            }
+                                        },
+                                        onDeleteRide: { ride in
+                                            guard !viewModel.isLiveRide(ride) else { return }
+                                            ridePendingDeletion = ride
+                                        }
+                                    )
+                                    .id(group.day)
+                                }
+
+                                if viewModel.hasMoreDayGroups {
+                                    paginationFooter
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(AppTheme.Spacing.pagePadding)
+            }
+        }
+    }
+
+    private var syncHeartRateMenu: some View {
+        Menu {
+            Button {
+                Task {
+                    _ = await viewModel.syncHeartRateForHistory(forceAll: false)
+                }
+            } label: {
+                Label("Sync Missing Heart Rate", systemImage: "heart.fill")
+            }
+            .disabled(viewModel.isBatchSyncingHR)
+
+            Button {
+                Task {
+                    _ = await viewModel.syncHeartRateForHistory(forceAll: true)
+                }
+            } label: {
+                Label("Re-sync All Workouts", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .disabled(viewModel.isBatchSyncingHR)
+        } label: {
+            if viewModel.isBatchSyncingHR {
+                HStack(spacing: 5) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(viewModel.batchSyncProgress ?? "Syncing…")
+                        .font(.caption)
+                }
+            } else {
+                Label("Sync HR", systemImage: "heart.fill")
+            }
+        }
+        .help("Batch synchronize heart rate samples from HealthBridge for historical workouts")
     }
 
     private var recentDistanceChart: some View {
@@ -400,10 +525,52 @@ struct HistoryView: View {
         }
     }
 
+    private var paginationFooter: some View {
+        let nextBatch = min(HistoryViewModel.dayGroupsPageSize, viewModel.remainingDayGroupsCount)
+        return HStack(spacing: 12) {
+            Text("Showing \(viewModel.visibleDayGroups.count) of \(viewModel.dayGroups.count) days")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+
+            Spacer()
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    viewModel.loadMoreDayGroups()
+                }
+            } label: {
+                Label("Load \(nextBatch) More", systemImage: "chevron.down.circle")
+                    .font(.callout.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.regular)
+
+            if viewModel.remainingDayGroupsCount > HistoryViewModel.dayGroupsPageSize {
+                Button("Show All") {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        viewModel.showAllDayGroups()
+                    }
+                }
+                .buttonStyle(.borderless)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(AppTheme.cardFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(AppTheme.cardBorder, lineWidth: 1)
+        }
+    }
+
     private func focusDay(_ day: Date, scrollProxy: ScrollViewProxy) {
         if !viewModel.searchText.isEmpty {
             viewModel.searchText = ""
         }
+        viewModel.revealDay(day)
         highlightedCalendarDay = day
         withAnimation(.easeInOut(duration: 0.25)) {
             if Calendar.current.isDateInToday(day) {

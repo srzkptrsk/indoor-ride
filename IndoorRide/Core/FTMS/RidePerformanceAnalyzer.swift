@@ -23,6 +23,7 @@ struct RidePerformanceSummary: Equatable, Sendable {
     let powerZones: [PowerZoneBucket]
     let bestEfforts: [BestEffort]
     let hasHeartRate: Bool
+    let cardiovascular: CardiovascularSummary?
 }
 
 enum RidePerformanceAnalyzer {
@@ -42,18 +43,29 @@ enum RidePerformanceAnalyzer {
         ZoneDefinition(id: 5, name: "Peak", rangeLabel: "220+ W", lowerInclusive: 220, upperExclusive: nil)
     ]
 
-    static func analyze(ride: Ride, points: [RideTrackPoint]) -> RidePerformanceSummary {
+    static func analyze(
+        ride: Ride,
+        points: [RideTrackPoint],
+        rawHeartRateSamples: [HeartRateSample]? = nil,
+        lastSyncedAt: Date? = nil,
+        heartRateProfile: HeartRateProfileConfig = .default
+    ) -> RidePerformanceSummary {
         let resistances = points.compactMap(\.resistance)
         let averageResistance = resistances.isEmpty
             ? nil
             : Double(resistances.reduce(0, +)) / Double(resistances.count)
         let maxResistance = resistances.max()
 
-        let heartRates = points.compactMap(\.heartRate).filter { $0 > 0 }
-        let averageHeartRate = heartRates.isEmpty
-            ? nil
-            : Int((Double(heartRates.reduce(0, +)) / Double(heartRates.count)).rounded())
-        let maxHeartRate = heartRates.max()
+        let cardio = CardiovascularAnalyzer.analyze(
+            ride: ride,
+            points: points,
+            rawHeartRateSamples: rawHeartRateSamples,
+            lastSyncedAt: lastSyncedAt,
+            profile: heartRateProfile
+        )
+
+        let averageHeartRate = cardio.timeWeightedAverageHR
+        let maxHeartRate = cardio.maxHR
 
         let workKJ = computeWorkKJ(ride: ride, points: points)
         let powerZones = computePowerZones(points: points)
@@ -67,7 +79,8 @@ enum RidePerformanceAnalyzer {
             mechanicalWorkKJ: workKJ,
             powerZones: powerZones,
             bestEfforts: bestEfforts,
-            hasHeartRate: !heartRates.isEmpty
+            hasHeartRate: cardio.quality.originalSampleCount > 0 || averageHeartRate != nil,
+            cardiovascular: cardio
         )
     }
 

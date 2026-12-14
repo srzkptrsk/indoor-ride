@@ -44,14 +44,20 @@ enum FITExporter {
         return "IndoorRide_\(stamp).fit"
     }
 
-    static func export(ride: Ride, points: [RideTrackPoint], timeZone: TimeZone = .current) -> Data {
+    static func export(
+        ride: Ride,
+        points: [RideTrackPoint],
+        rawHeartRateSamples: [HeartRateSample]? = nil,
+        maxInterpolationGapSeconds: TimeInterval = HeartRateProfileConfig.defaultMaxInterpolationGapSeconds,
+        timeZone: TimeZone = .current
+    ) -> Data {
         let effectivePoints = resolvedTrackPoints(ride: ride, points: points)
         let activeSeconds = max(1, ride.seconds)
         let maxTrackT = effectivePoints.last?.t ?? activeSeconds
         let elapsedSeconds = max(activeSeconds, maxTrackT)
 
         let startDate = ride.date
-        let endDate = ride.date.addingTimeInterval(TimeInterval(elapsedSeconds))
+        let endDate = ride.endDate ?? ride.date.addingTimeInterval(TimeInterval(elapsedSeconds))
         let startTS = fitTimestamp(startDate)
         let endTS = fitTimestamp(endDate)
         let localEndTS = fitLocalTimestamp(endDate, timeZone: timeZone)
@@ -68,11 +74,29 @@ enum FITExporter {
         let avgSpeedEncoded = scaledSpeed(avgSpeedMps)
         let maxSpeedEncoded = scaledSpeed(maxSpeedMps)
 
-        let hrSamples = effectivePoints.compactMap(\.heartRate).filter { $0 > 0 }
-        let avgHR: UInt8 = hrSamples.isEmpty
-            ? Invalid.uint8
-            : clampUInt8(Double(hrSamples.reduce(0, +)) / Double(hrSamples.count))
-        let maxHR: UInt8 = hrSamples.max().map { clampUInt8(Double($0)) } ?? Invalid.uint8
+        let effectiveHRSamples: [HeartRateSample]
+        if let rawHeartRateSamples, !rawHeartRateSamples.isEmpty {
+            effectiveHRSamples = rawHeartRateSamples
+        } else {
+            effectiveHRSamples = HeartRateQualityAnalyzer.fallbackSamples(
+                from: effectivePoints,
+                rideStartDate: startDate
+            )
+        }
+        let hrAnalysis = HeartRateQualityAnalyzer.analyze(
+            rawSamples: effectiveHRSamples,
+            workoutStartDate: startDate,
+            workoutEndDate: endDate,
+            maxInterpolationGapSeconds: maxInterpolationGapSeconds
+        )
+        let hasSufficientHR = hrAnalysis.quality.originalSampleCount > 0
+            && (hrAnalysis.quality.coveragePercent >= 10.0 || hrAnalysis.quality.originalSampleCount >= 2)
+        let avgHR: UInt8 = hasSufficientHR
+            ? (hrAnalysis.timeWeightedAverageBPM.map(clampUInt8) ?? Invalid.uint8)
+            : Invalid.uint8
+        let maxHR: UInt8 = hasSufficientHR
+            ? (hrAnalysis.maxBPM.map { clampUInt8(Double($0)) } ?? Invalid.uint8)
+            : Invalid.uint8
 
         let cadenceSamples = effectivePoints.compactMap(\.cadence).filter { $0 > 0 }
         let avgCadence: UInt8 = ride.averageCadence.map(clampUInt8)

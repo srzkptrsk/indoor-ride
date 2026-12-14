@@ -18,7 +18,15 @@ final class AppPreferences {
         static let calendarEmojiConfig = "pref.calendarEmojiConfig"
         static let healthSyncAutoExport = "pref.healthSyncAutoExport"
         static let healthSyncMinSeconds = "pref.healthSyncMinSeconds"
+        static let heartRateAPIHost = "pref.heartRateAPIHost"
+        static let heartRateAPIKey = "pref.heartRateAPIKey"
+        static let heartRateProfile = "pref.heartRateProfile"
+        static let autoSyncHeartRate = "pref.autoSyncHeartRate"
+        static let chartSmoothingEnabled = "pref.chartSmoothingEnabled"
+        static let chartShowHRZones = "pref.chartShowHRZones"
     }
+
+    static let defaultHeartRateAPIHost = "https://health.piatrouski.com"
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -85,6 +93,34 @@ final class AppPreferences {
         didSet { defaults.set(healthSyncMinSeconds, forKey: Key.healthSyncMinSeconds) }
     }
 
+    var heartRateAPIHost: String {
+        didSet { defaults.set(heartRateAPIHost, forKey: Key.heartRateAPIHost) }
+    }
+
+    var heartRateAPIKey: String {
+        didSet { defaults.set(heartRateAPIKey, forKey: Key.heartRateAPIKey) }
+    }
+
+    var heartRateProfile: HeartRateProfileConfig {
+        didSet {
+            if let data = try? JSONEncoder().encode(heartRateProfile) {
+                defaults.set(data, forKey: Key.heartRateProfile)
+            }
+        }
+    }
+
+    var autoSyncHeartRate: Bool {
+        didSet { defaults.set(autoSyncHeartRate, forKey: Key.autoSyncHeartRate) }
+    }
+
+    var chartSmoothingEnabled: Bool {
+        didSet { defaults.set(chartSmoothingEnabled, forKey: Key.chartSmoothingEnabled) }
+    }
+
+    var chartShowHRZones: Bool {
+        didSet { defaults.set(chartShowHRZones, forKey: Key.chartShowHRZones) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.passiveMode = defaults.bool(forKey: Key.passiveMode)
@@ -123,5 +159,17 @@ final class AppPreferences {
         }
         let storedMinSecs = defaults.object(forKey: Key.healthSyncMinSeconds) as? Int
         self.healthSyncMinSeconds = storedMinSecs ?? 60
+        self.heartRateAPIHost = defaults.string(forKey: Key.heartRateAPIHost) ?? Self.defaultHeartRateAPIHost
+        self.heartRateAPIKey = defaults.string(forKey: Key.heartRateAPIKey) ?? ""
+        if let profileData = defaults.data(forKey: Key.heartRateProfile),
+           let decodedProfile = try? JSONDecoder().decode(HeartRateProfileConfig.self, from: profileData)
+        {
+            self.heartRateProfile = decodedProfile
+        } else {
+            self.heartRateProfile = .default
+        }
+        self.autoSyncHeartRate = defaults.object(forKey: Key.autoSyncHeartRate) as? Bool ?? true
+        self.chartSmoothingEnabled = defaults.object(forKey: Key.chartSmoothingEnabled) as? Bool ?? true
+        self.chartShowHRZones = defaults.object(forKey: Key.chartShowHRZones) as? Bool ?? false
     }
 }

@@ -362,6 +362,7 @@ final class WorkoutViewModel {
         Ride(
             id: id,
             date: startDate,
+            endDate: Date(),
             device: trainer.connectionState.deviceName,
             meters: meters,
             seconds: seconds,

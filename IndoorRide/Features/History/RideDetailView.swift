@@ -4,20 +4,35 @@ import UniformTypeIdentifiers
 
 struct RideDetailView: View {
     let ride: Ride
-    let loadTrackPoints: () -> [RideTrackPoint]
+    @Bindable var preferences: AppPreferences
+    let loadTrack: () -> RideTrack?
+    let onLoadHeartRate: () async throws -> HeartRateEnrichmentOutcome
+    let onRecomputeFromLocalCache: () async -> HeartRateEnrichmentOutcome?
     let healthSync: HealthSyncService
     let onExportToHealth: () throws -> Void
+    let onExportAnalytics: () -> Void
     let onOpenHealthSync: () -> Void
     let onDelete: () -> Void
 
-    @State private var points: [RideTrackPoint] = []
+    @State private var track: RideTrack?
     @State private var summary: RidePerformanceSummary?
+    @State private var isLoadingHeartRate = false
     @State private var confirmDelete = false
     @State private var statusBanner: String?
     @State private var errorBanner: String?
 
+    private var points: [RideTrackPoint] {
+        track?.points ?? []
+    }
+
     private var resolvedSummary: RidePerformanceSummary {
-        summary ?? RidePerformanceAnalyzer.analyze(ride: ride, points: points)
+        summary ?? RidePerformanceAnalyzer.analyze(
+            ride: ride,
+            points: points,
+            rawHeartRateSamples: track?.rawHeartRateSamples,
+            lastSyncedAt: track?.heartRateSyncedAt ?? ride.hrSyncedAt,
+            heartRateProfile: preferences.heartRateProfile
+        )
     }
 
     private let metricColumns = [
@@ -46,12 +61,31 @@ struct RideDetailView: View {
                 }
 
                 if points.count >= 2 {
-                    RidePerformanceChart(points: points, hasHeartRate: resolvedSummary.hasHeartRate)
+                    RidePerformanceChart(
+                        points: points,
+                        hasHeartRate: resolvedSummary.hasHeartRate,
+                        maxHRGapSeconds: preferences.heartRateProfile.clampedMaxInterpolationGapSeconds,
+                        hrZones: preferences.heartRateProfile.resolvedZones(asOf: ride.date),
+                        smoothingEnabled: $preferences.chartSmoothingEnabled,
+                        showHRZones: $preferences.chartShowHRZones
+                    )
                 } else {
                     noTrackNotice
                 }
 
                 breakdownGrid
+
+                if let cardio = resolvedSummary.cardiovascular, resolvedSummary.hasHeartRate {
+                    CardiovascularPerformanceCard(summary: cardio)
+                }
+
+                if let cardio = resolvedSummary.cardiovascular, !cardio.heartRateZones.isEmpty {
+                    HeartRateZonesCard(
+                        zones: cardio.heartRateZones,
+                        resolvedMaxHR: cardio.resolvedMaxHR,
+                        zoneMethod: cardio.zoneMethod
+                    )
+                }
 
                 if !resolvedSummary.powerZones.isEmpty || !resolvedSummary.bestEfforts.isEmpty {
                     HStack(alignment: .top, spacing: AppTheme.Spacing.section) {
@@ -70,15 +104,32 @@ struct RideDetailView: View {
         .background(AppTheme.canvasBackground)
         .navigationTitle(ride.date.formatted(date: .abbreviated, time: .shortened))
         .task(id: ride.id) {
-            let loaded = loadTrackPoints()
-            points = loaded
-            summary = RidePerformanceAnalyzer.analyze(ride: ride, points: loaded)
+            await loadAndAnalyzeTrack()
+        }
+        .onChange(of: preferences.heartRateProfile) { _, _ in
+            Task { @MainActor in
+                if let outcome = await onRecomputeFromLocalCache() {
+                    track = outcome.track
+                    summary = outcome.summary
+                } else {
+                    await loadAndAnalyzeTrack()
+                }
+            }
         }
         .toolbar {
             ToolbarItemGroup(placement: .automatic) {
+                loadHeartRateToolbarButton
                 healthSyncToolbarButton
 
                 Menu {
+                    Button {
+                        onExportAnalytics()
+                    } label: {
+                        Label("Export Analytics Data…", systemImage: "chart.bar.doc.horizontal")
+                    }
+
+                    Divider()
+
                     Button {
                         exportFIT()
                     } label: {
@@ -117,6 +168,27 @@ struct RideDetailView: View {
         }
     }
 
+    private var loadHeartRateToolbarButton: some View {
+        Button {
+            triggerHeartRateImport()
+        } label: {
+            if isLoadingHeartRate {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Loading HR…")
+                }
+            } else {
+                Label(
+                    resolvedSummary.hasHeartRate ? "Refresh HR" : "Load HR",
+                    systemImage: "heart.fill"
+                )
+            }
+        }
+        .disabled(isLoadingHeartRate || points.isEmpty)
+        .help("Fetch heart rate samples from your Heart Rate API and overlay on the chart")
+    }
+
     private var healthSyncToolbarButton: some View {
         Button {
             if healthSync.isConfigured {
@@ -125,8 +197,16 @@ struct RideDetailView: View {
                 onOpenHealthSync()
             }
         } label: {
-            Label("Export .FIT", systemImage: "square.and.arrow.up")
+            Label(
+                ride.needsFITReexportAfterHR ? "Re-export .FIT" : "Export .FIT",
+                systemImage: ride.needsFITReexportAfterHR ? "arrow.triangle.2.circlepath" : "square.and.arrow.up"
+            )
         }
+        .help(
+            ride.needsFITReexportAfterHR
+                ? "New heart rate data was synced since last export — click to update the .FIT file"
+                : "Export workout as .FIT"
+        )
     }
 
     private var heroCard: some View {
@@ -400,6 +480,44 @@ struct RideDetailView: View {
         }
     }
 
+    private func loadAndAnalyzeTrack() async {
+        let loadedTrack = loadTrack()
+        track = loadedTrack
+        let profile = preferences.heartRateProfile
+        let currentRide = ride
+        let analyzed = await Task.detached(priority: .userInitiated) {
+            RidePerformanceAnalyzer.analyze(
+                ride: currentRide,
+                points: loadedTrack?.points ?? [],
+                rawHeartRateSamples: loadedTrack?.rawHeartRateSamples,
+                lastSyncedAt: loadedTrack?.heartRateSyncedAt ?? currentRide.hrSyncedAt,
+                heartRateProfile: profile
+            )
+        }.value
+        summary = analyzed
+    }
+
+    private func triggerHeartRateImport() {
+        guard !isLoadingHeartRate else { return }
+        errorBanner = nil
+        isLoadingHeartRate = true
+        Task { @MainActor in
+            defer { isLoadingHeartRate = false }
+            do {
+                let outcome = try await onLoadHeartRate()
+                track = outcome.track
+                summary = outcome.summary
+                if let avgHR = outcome.summary.averageHeartRate {
+                    showTransientStatus("Loaded HR (\(outcome.sampleCount) pts · avg \(avgHR) bpm)")
+                } else {
+                    showTransientStatus("Loaded HR (\(outcome.sampleCount) pts)")
+                }
+            } catch {
+                errorBanner = error.localizedDescription
+            }
+        }
+    }
+
     private func triggerHealthExport() {
         errorBanner = nil
         do {
@@ -416,7 +534,12 @@ struct RideDetailView: View {
         panel.nameFieldStringValue = FITExporter.filename(for: ride)
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let fitData = FITExporter.export(ride: ride, points: points)
+        let fitData = FITExporter.export(
+            ride: ride,
+            points: points,
+            rawHeartRateSamples: track?.rawHeartRateSamples,
+            maxInterpolationGapSeconds: preferences.heartRateProfile.clampedMaxInterpolationGapSeconds
+        )
         do {
             try fitData.write(to: url, options: .atomic)
             showTransientStatus("FIT exported")

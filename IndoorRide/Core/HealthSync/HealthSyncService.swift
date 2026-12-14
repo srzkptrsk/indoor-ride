@@ -118,7 +118,12 @@ final class HealthSyncService {
     // MARK: - Exporting Rides (.FIT)
 
     @discardableResult
-    func export(ride: Ride, points: [RideTrackPoint]) throws -> URL {
+    func export(
+        ride: Ride,
+        points: [RideTrackPoint],
+        rawHeartRateSamples: [HeartRateSample]? = nil,
+        maxInterpolationGapSeconds: TimeInterval = HeartRateProfileConfig.defaultMaxInterpolationGapSeconds
+    ) throws -> URL {
         lastError = nil
         guard let url = folderURL else {
             throw HealthSyncError.folderNotConfigured
@@ -126,7 +131,12 @@ final class HealthSyncService {
 
         return try withSecurityScope(url) { scopedURL in
             let targetURL = scopedURL.appendingPathComponent(FITExporter.filename(for: ride))
-            let fitData = FITExporter.export(ride: ride, points: points)
+            let fitData = FITExporter.export(
+                ride: ride,
+                points: points,
+                rawHeartRateSamples: rawHeartRateSamples,
+                maxInterpolationGapSeconds: maxInterpolationGapSeconds
+            )
             try fitData.write(to: targetURL, options: .atomic)
             exportedCount = countFITFiles(in: scopedURL)
             log.append(.ble, "Exported FIT to iCloud Drive (\(targetURL.lastPathComponent))")

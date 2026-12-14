@@ -616,4 +616,449 @@ recorder.appendChartSampleIfNeeded(at: c0.addingTimeInterval(0.3), metrics: Bike
 recorder.appendChartSampleIfNeeded(at: c0.addingTimeInterval(1.0), metrics: BikeData(power: 110), currentSpeedKmh: 24)
 check(recorder.samples.count == 2, "chart recorder throttles to 0.8s interval")
 
-print("PASS: FTMS parser, split-packet merging, control point, telemetry sanitizer, workout clock/accumulator/recorder, distance trackers, physics, tracks & analytics, TCX export, Garmin FIT v2.0 binary export, emoji activity calendar, day streak, daily history grouping, legacy Ride JSON + repository, preferences, and formatters.")
+// 19. HeartRateTrackMerger & HeartRateAPIClient URL/JSON parsing
+let hrJSON = """
+{"from":"2026-12-13T22:00:00Z","to":"2026-12-13T22:50:00Z","tz":"UTC","count":2,"stats":{"min":100,"max":120,"avg":110.0},"samples":[{"ts":1797199200,"time":"2026-12-13T23:00:00+01:00","bpm":100,"source":"minute"},{"ts":1797199260,"time":"2026-12-13T23:01:00+01:00","bpm":120,"source":"minute"}]}
+"""
+let decodedHR = try JSONDecoder().decode(HeartRateAPIResponse.self, from: Data(hrJSON.utf8))
+check(decodedHR.count == 2 && decodedHR.samples[0].bpm == 100 && decodedHR.samples[1].bpm == 120, "decode HR API response")
+
+let hrStart = Date(timeIntervalSince1970: 1_797_199_200)
+let hrTrack: [RideTrackPoint] = [
+    RideTrackPoint(t: 0, power: 100, speed: 22, cadence: 70, resistance: 6, heartRate: nil, meters: 0),
+    RideTrackPoint(t: 30, power: 110, speed: 23, cadence: 72, resistance: 6, heartRate: nil, meters: 190),
+    RideTrackPoint(t: 60, power: 120, speed: 24, cadence: 74, resistance: 6, heartRate: nil, meters: 380)
+]
+let hrMerged = HeartRateTrackMerger.merge(samples: decodedHR.samples, into: hrTrack, rideStartDate: hrStart)
+check(hrMerged.matchedPointsCount == 3, "matched all 3 track points")
+check(hrMerged.points[0].heartRate == 100 && hrMerged.points[1].heartRate == 110 && hrMerged.points[2].heartRate == 120, "linear HR interpolation at 30s -> 110 bpm, got \(String(describing: hrMerged.points[1].heartRate))")
+
+let builtHRURL = HeartRateAPIClient.buildURL(host: "https://health.piatrouski.com/", from: hrStart, to: hrStart.addingTimeInterval(600))
+check(builtHRURL?.absoluteString.contains("https://health.piatrouski.com/api/heart-rate?") == true && builtHRURL?.absoluteString.contains("tz=UTC") == true, "HR API URL builder")
+
+// 20. HR Data Quality: irregular sampling, duplicates, invalid BPM=0, no extrapolation, gap exclusion, time-weighted avg
+let qStart = Date(timeIntervalSince1970: 1_800_000_000)
+let qEnd = qStart.addingTimeInterval(120)
+let irregularSamples: [HeartRateSample] = [
+    // Duplicate at t=10s and invalid bpm=0 at t=15s
+    HeartRateSample(ts: qStart.timeIntervalSince1970 + 10, bpm: 100),
+    HeartRateSample(ts: qStart.timeIntervalSince1970 + 10, bpm: 100),
+    HeartRateSample(ts: qStart.timeIntervalSince1970 + 15, bpm: 0),
+    HeartRateSample(ts: qStart.timeIntervalSince1970 + 20, bpm: 100), // 10s segment @ 100 bpm
+    // 50s gap (20 -> 70) exceeds maxGap=30 -> must be excluded!
+    HeartRateSample(ts: qStart.timeIntervalSince1970 + 70, bpm: 160),
+    HeartRateSample(ts: qStart.timeIntervalSince1970 + 100, bpm: 160) // 30s segment @ 160 bpm
+    // Trailing 20s (100 -> 120) has no sample -> must NOT extrapolate!
+]
+let qAnalysis = HeartRateQualityAnalyzer.analyze(
+    rawSamples: irregularSamples,
+    workoutStartDate: qStart,
+    workoutEndDate: qEnd,
+    maxInterpolationGapSeconds: 30
+)
+check(qAnalysis.quality.originalSampleCount == 4, "deduplicated valid original sample count == 4, got \(qAnalysis.quality.originalSampleCount)")
+check(abs(qAnalysis.quality.monitoredDurationSeconds - 40.0) < 0.01, "monitored duration == 40s (10s + 30s), got \(qAnalysis.quality.monitoredDurationSeconds)")
+check(abs(qAnalysis.quality.missingDurationSeconds - 80.0) < 0.01, "missing duration == 80s, got \(qAnalysis.quality.missingDurationSeconds)")
+check(abs(qAnalysis.quality.coveragePercent - (40.0 / 120.0 * 100.0)) < 0.1, "coverage == 33.3%, got \(qAnalysis.quality.coveragePercent)")
+check(abs(qAnalysis.quality.maxGapSeconds - 50.0) < 0.01, "max gap == 50s, got \(qAnalysis.quality.maxGapSeconds)")
+// Time-weighted avg = (100*10 + 160*30) / 40 = 5800 / 40 = 145.0 bpm (unweighted would be 130!)
+check(abs((qAnalysis.timeWeightedAverageBPM ?? 0) - 145.0) < 0.01, "time-weighted avg == 145.0 bpm, got \(String(describing: qAnalysis.timeWeightedAverageBPM))")
+
+// Verify HeartRateTrackMerger does NOT extrapolate before first or after last sample, and clears gaps
+let gapTrack: [RideTrackPoint] = [
+    RideTrackPoint(t: 0, power: 100, speed: 22, cadence: 70, resistance: 6, heartRate: 99, meters: 0),
+    RideTrackPoint(t: 15, power: 100, speed: 22, cadence: 70, resistance: 6, heartRate: nil, meters: 80),
+    RideTrackPoint(t: 45, power: 100, speed: 22, cadence: 70, resistance: 6, heartRate: 130, meters: 240),
+    RideTrackPoint(t: 115, power: 100, speed: 22, cadence: 70, resistance: 6, heartRate: 160, meters: 600)
+]
+let gapMerged = HeartRateTrackMerger.merge(samples: irregularSamples, into: gapTrack, rideStartDate: qStart, maxGapSeconds: 30)
+check(gapMerged.points[0].heartRate == nil, "no extrapolation before first sample")
+check(gapMerged.points[1].heartRate == 100 && gapMerged.points[1].heartRateIsInterpolated == true, "interpolated inside valid segment")
+check(gapMerged.points[2].heartRate == nil, "no interpolation across gap > maxGap")
+check(gapMerged.points[3].heartRate == nil, "no extrapolation after last sample")
+
+// 21. Heart Rate Profile: Estimated vs Manual HRmax, %HRmax vs Karvonen HRR zones
+let estProfile = HeartRateProfileConfig(age: 40, restingHeartRate: 60, maxHRSource: .estimated, zoneMethod: .percentMaxHR)
+let estMax = estProfile.resolvedMaxHR()
+check(estMax.isEstimated && estMax.bpm == 180, "Tanaka estimated HRmax for age 40 == 180, got \(estMax.bpm)")
+let pctZones = estProfile.resolvedZones()
+check(pctZones[0].lowerBPM == 90 && pctZones[0].upperBPM == 108, "%HRmax Z1 50-60% of 180 == 90-108")
+
+let karvonenProfile = HeartRateProfileConfig(age: 40, restingHeartRate: 60, maxHRSource: .manual, configuredMaxHR: 190, zoneMethod: .karvonen)
+let manualMax = karvonenProfile.resolvedMaxHR()
+check(!manualMax.isEstimated && manualMax.bpm == 190, "manual HRmax == 190")
+let karvZones = karvonenProfile.resolvedZones()
+// HRR = 190 - 60 = 130; 50% -> 60 + 65 = 125; 60% -> 60 + 78 = 138
+check(karvZones[0].lowerBPM == 125 && karvZones[0].upperBPM == 138, "Karvonen Z1 == 125-138, got \(karvZones[0].lowerBPM)-\(karvZones[0].upperBPM)")
+
+// 22. Power-to-HR Ratio, Aerobic Decoupling, HRR60/HRR120, and HR Zones (including Below Z1 & Above Max)
+let steadyStart = Date(timeIntervalSince1970: 1_800_010_000)
+let steadyDuration = 1800 // 30 minutes
+let steadyRide = Ride(
+    date: steadyStart,
+    endDate: steadyStart.addingTimeInterval(TimeInterval(steadyDuration)),
+    device: "TestTrainer",
+    meters: 15_000,
+    seconds: steadyDuration,
+    averagePower: 150,
+    calories: 320,
+    hasTrack: true
+)
+var steadyPoints: [RideTrackPoint] = []
+var steadyHRSamples: [HeartRateSample] = []
+for t in stride(from: 0, through: steadyDuration, by: 10) {
+    steadyPoints.append(RideTrackPoint(t: t, power: 150, speed: 30, cadence: 80, resistance: 7, heartRate: nil, meters: t * 8))
+    // First half (0..900s): HR 140 bpm (EF = 150/140 = 1.0714); Second half (900..1800s): HR 150 bpm (EF = 1.0)
+    // Expected decoupling = (1.0714 - 1.0) / 1.0714 = ~6.67%
+    let bpm = t < 900 ? 140 : 150
+    steadyHRSamples.append(HeartRateSample(ts: steadyStart.timeIntervalSince1970 + Double(t), bpm: bpm))
+}
+// Add post-workout recovery samples at +60s (125 bpm -> HRR60 = 25) and +120s (110 bpm -> HRR120 = 40)
+steadyHRSamples.append(HeartRateSample(ts: steadyStart.timeIntervalSince1970 + Double(steadyDuration) + 60, bpm: 125))
+steadyHRSamples.append(HeartRateSample(ts: steadyStart.timeIntervalSince1970 + Double(steadyDuration) + 120, bpm: 110))
+
+let cardioSummary = CardiovascularAnalyzer.analyze(
+    ride: steadyRide,
+    points: steadyPoints,
+    rawHeartRateSamples: steadyHRSamples,
+    profile: estProfile
+)
+check(abs((cardioSummary.powerToHRRatio ?? 0) - (150.0 / 145.0)) < 0.02, "Power-to-HR ratio ~1.03 W/bpm, got \(String(describing: cardioSummary.powerToHRRatio))")
+if case .measured(let drift, _, _) = cardioSummary.aerobicDecoupling {
+    check(drift > 5.0 && drift < 8.0, "steady-state cardiac drift ~6.7%, got \(drift)")
+} else {
+    fatalError("FAILED: expected measured aerobic decoupling, got \(cardioSummary.aerobicDecoupling)")
+}
+check(cardioSummary.heartRateRecovery.hrr60 == 25, "HRR60 == 25, got \(String(describing: cardioSummary.heartRateRecovery.hrr60))")
+check(cardioSummary.heartRateRecovery.hrr120 == 40, "HRR120 == 40, got \(String(describing: cardioSummary.heartRateRecovery.hrr120))")
+check(!cardioSummary.heartRateZones.isEmpty, "HR zones computed")
+
+// Short workout (< 20 min) must report Insufficient Data for aerobic decoupling
+let shortRide = Ride(date: steadyStart, device: "TestTrainer", meters: 3000, seconds: 600, averagePower: 150)
+let shortCardio = CardiovascularAnalyzer.analyze(
+    ride: shortRide,
+    points: Array(steadyPoints.prefix(61)),
+    rawHeartRateSamples: Array(steadyHRSamples.prefix(61)),
+    profile: estProfile
+)
+if case .insufficientData = shortCardio.aerobicDecoupling {
+    // expected
+} else {
+    fatalError("FAILED: short ride should return insufficientData for aerobic decoupling")
+}
+
+// 23. Historical Workout Enrichment idempotency & deduplication + Progress / Comparable filtering
+let baseTrack = RideTrack(rideID: steadyRide.id, points: steadyPoints)
+let enrich1 = HeartRateEnrichmentEngine.enrich(
+    ride: steadyRide,
+    existingTrack: baseTrack,
+    incomingSamples: steadyHRSamples,
+    syncedAt: steadyStart.addingTimeInterval(2000),
+    profile: estProfile
+)
+let enrich2 = HeartRateEnrichmentEngine.enrich(
+    ride: enrich1.ride,
+    existingTrack: enrich1.track,
+    incomingSamples: steadyHRSamples,
+    syncedAt: steadyStart.addingTimeInterval(2000),
+    profile: estProfile
+)
+check(enrich1.track.rawHeartRateSamples == enrich2.track.rawHeartRateSamples, "enrichment is idempotent with no duplicate samples")
+check(enrich1.ride.hrr60 == 25 && enrich1.ride.hrr120 == 40, "enriched ride caches HRR60/120")
+
+let compFilter = ComparableWorkoutFilter(device: "TestTrainer", minPower: 140, maxPower: 160, minHRCoveragePercent: 80)
+check(compFilter.matches(enrich1.ride), "comparable filter matches qualifying ride")
+let strictFilter = ComparableWorkoutFilter(device: "OtherBike")
+check(!strictFilter.matches(enrich1.ride), "comparable filter excludes different trainer")
+
+// 24. Analytics Data Export (indoorride.analytics.v1 — JSON, CSV, ZIP, aggregation, integrity)
+do {
+    let warsawTZ = TimeZone(identifier: "Europe/Warsaw")!
+    let refDate = ISO8601DateFormatter().date(from: "2026-12-14T00:00:00Z")!
+
+    // Ride A: 10 minutes (600s), high power 200 W, HR 160 bpm, irregular HR sampling & duplicates
+    let rideADate = ISO8601DateFormatter().date(from: "2026-12-10T18:00:00Z")!
+    let rideA = Ride(
+        id: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!,
+        date: rideADate,
+        endDate: rideADate.addingTimeInterval(660), // 60s paused
+        device: "OVICX Q200X",
+        meters: 5000,
+        seconds: 600,
+        peakPower: 240,
+        peakSpeed: 32.0,
+        averageSpeed: 30.0,
+        averagePower: 200,
+        averageCadence: 85.0,
+        calories: 140,
+        wasPassive: false,
+        hasTrack: true
+    )
+    // Include duplicate t=10 point and a 20s pause gap between t=100 and t=120
+    let rideAPoints: [RideTrackPoint] = [
+        RideTrackPoint(t: 0, power: 200, speed: 30.0, cadence: 85, resistance: 8, heartRate: 158, meters: 0, heartRateIsInterpolated: false),
+        RideTrackPoint(t: 10, power: 195, speed: 29.5, cadence: 84, resistance: 8, heartRate: 160, meters: 80, heartRateIsInterpolated: true),
+        RideTrackPoint(t: 10, power: 200, speed: 30.0, cadence: 85, resistance: 8, heartRate: 160, meters: 83, heartRateIsInterpolated: false),
+        RideTrackPoint(t: 100, power: 200, speed: 30.0, cadence: 85, resistance: 8, heartRate: 160, meters: 833, heartRateIsInterpolated: false),
+        RideTrackPoint(t: 120, power: 200, speed: 30.0, cadence: 85, resistance: 8, heartRate: 162, meters: 1000, heartRateIsInterpolated: true),
+        RideTrackPoint(t: 600, power: 200, speed: 30.0, cadence: 85, resistance: 8, heartRate: 160, meters: 5000, heartRateIsInterpolated: false)
+    ]
+    let rideAStartTS = rideADate.timeIntervalSince1970
+    // Irregular intervals (0s, 30s, 30s duplicate, 120s, 300s, 600s, 660s end, 720s recovery +60s, invalid bpm=0)
+    let rideAHRSamples: [HeartRateSample] = [
+        HeartRateSample(ts: rideAStartTS - 15, bpm: 80, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS, bpm: 158, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS + 30, bpm: 160, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS + 30, bpm: 162, source: "Apple Watch"), // duplicate timestamp
+        HeartRateSample(ts: rideAStartTS + 35, bpm: 0, source: "Apple Watch"),   // invalid bpm
+        HeartRateSample(ts: rideAStartTS + 120, bpm: 160, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS + 200, bpm: 160, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS + 280, bpm: 160, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS + 360, bpm: 160, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS + 440, bpm: 160, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS + 520, bpm: 160, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS + 600, bpm: 160, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS + 660, bpm: 160, source: "Apple Watch"),
+        HeartRateSample(ts: rideAStartTS + 720, bpm: 135, source: "Apple Watch")
+    ]
+    let rideATrack = RideTrack(
+        rideID: rideA.id,
+        points: rideAPoints,
+        rawHeartRateSamples: rideAHRSamples,
+        heartRateSyncedAt: rideADate.addingTimeInterval(900)
+    )
+
+    // Ride B: 30 minutes (1800s), lower power 100 W, NO heart rate data (missing HR)
+    let rideBDate = ISO8601DateFormatter().date(from: "2026-12-13T21:28:00Z")!
+    let rideB = Ride(
+        id: UUID(uuidString: "22222222-2222-2222-2222-222222222222")!,
+        date: rideBDate,
+        endDate: rideBDate.addingTimeInterval(1800),
+        device: "OVICX Q200X",
+        meters: 10000,
+        seconds: 1800,
+        peakPower: 130,
+        peakSpeed: 24.0,
+        averageSpeed: 20.0,
+        averagePower: 100,
+        averageCadence: 65.0,
+        calories: 210,
+        wasPassive: false,
+        hasTrack: true
+    )
+    let rideBPoints: [RideTrackPoint] = stride(from: 0, through: 1800, by: 10).map { t in
+        RideTrackPoint(t: t, power: 100, speed: 20.0, cadence: 65, resistance: 5, heartRate: nil, meters: Int(Double(t) * (10000.0 / 1800.0)))
+    }
+    let rideBTrack = RideTrack(rideID: rideB.id, points: rideBPoints, rawHeartRateSamples: nil, heartRateSyncedAt: nil)
+
+    // Ride C: 45 days ago (excluded by 30-day filter, included by 90-day and all)
+    let rideCDate = ISO8601DateFormatter().date(from: "2026-10-30T10:00:00Z")!
+    let rideC = Ride(
+        id: UUID(uuidString: "33333333-3333-3333-3333-333333333333")!,
+        date: rideCDate,
+        endDate: rideCDate.addingTimeInterval(1200),
+        device: "Wahoo KICKR",
+        meters: 8000,
+        seconds: 1200,
+        averagePower: 150,
+        calories: 180
+    )
+
+    let allRides = [rideA, rideB, rideC]
+    let tracksMap: [UUID: RideTrack] = [rideA.id: rideATrack, rideB.id: rideBTrack]
+
+    // 24a. Date range filtering & suggested filename
+    let req7d = AnalyticsExportRequest(scope: .last7Days, format: .json, appVersion: "0.2.0", timeZone: warsawTZ, referenceDate: refDate)
+    check(AnalyticsDateRangeResolver.filterRides(allRides, request: req7d).map(\.id) == [rideA.id, rideB.id], "last7Days filters rides A & B")
+
+    let req30d = AnalyticsExportRequest(scope: .last30Days, format: .json, appVersion: "0.2.0", timeZone: warsawTZ, referenceDate: refDate)
+    check(AnalyticsDateRangeResolver.filterRides(allRides, request: req30d).count == 2, "last30Days excludes 45-day-old ride")
+
+    let req90d = AnalyticsExportRequest(scope: .last90Days, format: .json, appVersion: "0.2.0", timeZone: warsawTZ, referenceDate: refDate)
+    check(AnalyticsDateRangeResolver.filterRides(allRides, request: req90d).count == 3, "last90Days includes all 3 rides")
+
+    let reqSingle = AnalyticsExportRequest(scope: .selectedWorkout, selectedRideID: rideB.id, format: .json, appVersion: "0.2.0", timeZone: warsawTZ, referenceDate: refDate)
+    check(AnalyticsDateRangeResolver.filterRides(allRides, request: reqSingle).map(\.id) == [rideB.id], "selectedWorkout filters exact ride")
+
+    let customStart = ISO8601DateFormatter().date(from: "2026-12-01T00:00:00Z")!
+    let customEnd = ISO8601DateFormatter().date(from: "2026-12-31T00:00:00Z")!
+    let reqCustom = AnalyticsExportRequest(scope: .customRange, customStartDate: customStart, customEndDate: customEnd, format: .json, appVersion: "0.2.0", timeZone: warsawTZ, referenceDate: refDate)
+    let customFilename = AnalyticsDateRangeResolver.suggestedFilename(request: reqCustom, filteredRides: [rideA, rideB])
+    check(customFilename == "indoorride-analytics-2026-12-01_to_2026-12-31.json", "suggested filename matches spec, got \(customFilename)")
+
+    // 24b. JSON schema serialization, UTC timestamps, explicit nulls, personal profile exclusion by default
+    let profileInput = AnalyticsExportProfileInput(
+        heartRateProfile: HeartRateProfileConfig(age: 34, restingHeartRate: 54, maxHRSource: .measured, configuredMaxHR: 188, zoneMethod: .karvonen),
+        riderWeightKg: 74.5,
+        dailyDistanceMilestonesKm: [10, 20, 35]
+    )
+    let doc30 = try AnalyticsDocumentBuilder.build(
+        rides: allRides,
+        request: req30d,
+        profileInput: profileInput,
+        loadTrack: { tracksMap[$0] }
+    )
+    check(doc30.schema == "indoorride.analytics.v1", "schema version")
+    check(doc30.timezone == "Europe/Warsaw", "user timezone preserved")
+    check(doc30.exportedAt == "2026-12-14T00:00:00Z", "exported_at is UTC ISO 8601")
+    check(doc30.units == .standard && doc30.units.distance == "km" && doc30.units.mechanicalWork == "kJ", "unit consistency")
+    check(doc30.profile == nil, "personal profile excluded by default")
+    check(doc30.workouts.count == 2, "2 workouts in 30d export")
+
+    let jsonBytes = try AnalyticsExportService.encodeJSON(doc30, prettyPrinted: true)
+    let jsonText = String(data: jsonBytes, encoding: .utf8)!
+    check(jsonText.contains("\"schema\" : \"indoorride.analytics.v1\""), "JSON contains schema identifier")
+    check(jsonText.contains("\"profile\" : null"), "JSON explicitly emits null for excluded profile")
+    check(jsonText.contains("\"heart_rate_bpm\" : null"), "JSON uses null instead of zero for missing HR")
+    check(!jsonText.contains("health.piatrouski.com"), "JSON never leaks API host or credentials")
+    let roundTripped = try JSONDecoder().decode(AnalyticsExportDocument.self, from: jsonBytes)
+    check(roundTripped == doc30, "JSON round-trips cleanly")
+
+    // 24c. Duplicate telemetry & HR handling, pause intervals, raw HR separation, missing HR workout
+    let exportedA = doc30.workouts[0]
+    let exportedB = doc30.workouts[1]
+    check(exportedA.startedAt.hasSuffix("Z") && exportedA.endedAt.hasSuffix("Z"), "workout timestamps are UTC")
+    check(exportedA.activeDurationSeconds == 600 && exportedA.totalElapsedDurationSeconds == 660 && exportedA.pausedDurationSeconds == 60, "active vs elapsed vs paused duration")
+    check(exportedA.pauseIntervals.contains(where: { $0.startElapsedSeconds == 100 && $0.endElapsedSeconds == 120 && $0.durationSeconds == 20 }), "detected pause interval from telemetry gap")
+    check(exportedA.telemetry?.count == 5, "duplicate telemetry point at t=10 deduplicated from 6 to 5")
+    check(exportedA.telemetry?[1].powerW == 200 && exportedA.telemetry?[1].heartRateIsInterpolated == false, "kept latest point on duplicate t")
+    // Raw HR samples: 14 input - 1 duplicate (t+30) - 1 invalid (bpm=0) = 12 sanitized samples
+    check(exportedA.heartRateSamples?.count == 12, "raw HR deduplicated and invalid filtered, got \(exportedA.heartRateSamples?.count ?? -1)")
+    check(exportedA.heartRateSamples?.first?.windowPhase == "pre_workout", "pre-workout HR phase preserved")
+    check(exportedA.heartRateSamples?.last?.windowPhase == "post_workout_recovery", "post-workout recovery HR phase preserved")
+    check(exportedA.analytics?.heartRateRecovery60s == 25, "HRR60 computed from post-workout recovery sample")
+
+    // Ride B missing HR checks
+    check(exportedB.summary?.averageHeartRateBPM == nil && exportedB.summary?.maximumHeartRateBPM == nil, "missing HR remains nil in summary")
+    check(exportedB.heartRateZones == nil, "missing HR produces nil heart_rate_zones")
+    check(exportedB.dataQuality?.heartRateQualityTier == "none" && exportedB.dataQuality?.validHeartRateSamples == 0, "missing HR quality tier is none")
+    check(exportedB.dataQuality?.heartRateSyncStatus == "not_synced", "missing HR sync status")
+
+    // 24d. Time-weighted aggregated statistics (NOT naive average of workout averages)
+    // Ride A has 600s @ 200W (track intervals <= 10s: only t=0..10 (10s) => 200W; wait: Ride A track has gaps >10s except 0..10 = 10s @ 200W)
+    // Ride B has 1800s @ 100W (180 intervals * 10s = 1800s @ 100W)
+    // Time-weighted avg power across A+B must be much closer to 100W than the naive (200+100)/2 = 150W!
+    let overallAgg = doc30.aggregates?.overall
+    check(overallAgg != nil, "overall aggregate present")
+    check(overallAgg?.workoutCount == 2 && overallAgg?.activeDays == 2, "workout count & active days")
+    check(abs((overallAgg?.totalDistanceKm ?? 0) - 15.0) < 0.01, "total distance 15.0 km")
+    check(overallAgg?.totalActiveDurationSeconds == 2400, "total active duration 2400s")
+    check((overallAgg?.timeWeightedAveragePowerW ?? 999) < 110.0, "time-weighted avg power weights by valid interval duration, not naive 150W")
+    check(overallAgg?.maximumPowerW == 240 && overallAgg?.maximumHeartRateBPM == 161, "max power and max HR preserved")
+    check(doc30.aggregates?.daily.count == 2, "2 daily buckets")
+    check(doc30.aggregates?.weekly.count == 1, "1 ISO weekly bucket (Dec 10 Thu & Dec 13 Sun share same ISO week)")
+    check(doc30.aggregates?.monthly.count == 1 && doc30.aggregates?.monthly[0].periodKey == "2026-12", "1 monthly bucket 2026-12")
+
+    // 24e. Explicit personal profile inclusion (still excludes credentials/PII)
+    var profileReq = req30d
+    profileReq.sections.includePersonalProfile = true
+    let docWithProfile = try AnalyticsDocumentBuilder.build(
+        rides: allRides,
+        request: profileReq,
+        profileInput: profileInput,
+        loadTrack: { tracksMap[$0] }
+    )
+    check(docWithProfile.profile != nil, "profile included when explicitly enabled")
+    check(docWithProfile.profile?.age.value == 34 && docWithProfile.profile?.age.source == "manual", "profile age & source")
+    check(docWithProfile.profile?.heightCm.value == nil && docWithProfile.profile?.heightCm.source == "unavailable", "unavailable height is null")
+    check(docWithProfile.profile?.weightKg.value == 74.5, "profile weight")
+    check(docWithProfile.profile?.maximumHeartRateBPM.value == 188 && docWithProfile.profile?.maximumHeartRateBPM.source == "measured", "profile max HR & source")
+    check(docWithProfile.profile?.heartRateZoneConfig.method == "karvonen", "profile zone method")
+    check(docWithProfile.profile?.fitnessGoals?.dailyDistanceMilestonesKm == [10, 20, 35], "profile distance milestones")
+
+    // 24f. Empty workout history
+    let emptyDoc = try AnalyticsDocumentBuilder.build(
+        rides: [],
+        request: req30d,
+        profileInput: profileInput,
+        loadTrack: { _ in nil }
+    )
+    check(emptyDoc.workouts.isEmpty && emptyDoc.aggregates?.overall == nil && emptyDoc.aggregates?.daily.isEmpty == true, "empty workout history produces valid empty document")
+    let emptyCSVs = AnalyticsCSVSerializer.generateDatasets(from: emptyDoc, sections: req30d.sections)
+    check(emptyCSVs.count == 7, "empty export still produces 7 CSV headers")
+
+    // 24g. CSV datasets & ZIP archive generation (including optional FIT files)
+    let csvDatasets = AnalyticsCSVSerializer.generateDatasets(from: doc30, sections: req30d.sections)
+    let csvNames = Set(csvDatasets.map(\.filename))
+    for requiredCSV in ["workouts.csv", "telemetry.csv", "heart_rate.csv", "cardiovascular_analytics.csv", "heart_rate_zones.csv", "daily_summary.csv", "weekly_summary.csv"] {
+        check(csvNames.contains(requiredCSV), "CSV bundle contains \(requiredCSV)")
+    }
+    let workoutsCSV = csvDatasets.first { $0.filename == "workouts.csv" }!.content
+    check(workoutsCSV.contains(rideA.id.uuidString) && workoutsCSV.contains(rideB.id.uuidString), "workouts.csv contains consistent workout IDs")
+
+    var zipReq = req30d
+    zipReq.format = .zip
+    zipReq.sections.includeOriginalFITFiles = true
+    let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("indoorride-analytics-test-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tempDir) }
+
+    let zipURL = tempDir.appendingPathComponent("test-export.zip")
+    let zipResult = try AnalyticsExportService.export(
+        rides: allRides,
+        request: zipReq,
+        profileInput: profileInput,
+        destinationURL: zipURL,
+        loadTrack: { tracksMap[$0] }
+    )
+    check(zipResult.writtenFileNames.contains("manifest.json"), "ZIP contains manifest.json")
+    check(zipResult.writtenFileNames.contains("analytics.json"), "ZIP contains analytics.json")
+    check(zipResult.writtenFileNames.contains("README.md"), "ZIP contains README.md")
+    check(zipResult.writtenFileNames.contains("workouts.csv"), "ZIP contains workouts.csv")
+    check(zipResult.writtenFileNames.contains { $0.hasPrefix("fit/") && $0.hasSuffix(".fit") }, "ZIP contains optional FIT files")
+    let zipBytes = try Data(contentsOf: zipURL)
+    check(zipBytes.count > 100 && zipBytes[0] == 0x50 && zipBytes[1] == 0x4B && zipBytes[2] == 0x03 && zipBytes[3] == 0x04, "ZIP has valid PK magic header")
+
+    // Verify ZIP archive integrity with macOS /usr/bin/unzip -t
+    let unzipProcess = Process()
+    unzipProcess.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+    unzipProcess.arguments = ["-t", "-q", zipURL.path]
+    try unzipProcess.run()
+    unzipProcess.waitUntilExit()
+    check(unzipProcess.terminationStatus == 0, "macOS unzip -t validates ZIP archive integrity")
+
+    // 24h. CSV folder export on disk
+    var csvReq = req30d
+    csvReq.format = .csv
+    let csvFolderURL = tempDir.appendingPathComponent("csv-bundle")
+    let csvResult = try AnalyticsExportService.export(
+        rides: allRides,
+        request: csvReq,
+        profileInput: profileInput,
+        destinationURL: csvFolderURL,
+        loadTrack: { tracksMap[$0] }
+    )
+    check(csvResult.writtenFileNames.count >= 7, "CSV folder export writes all datasets")
+    check(FileManager.default.fileExists(atPath: csvFolderURL.appendingPathComponent("workouts.csv").path), "workouts.csv exists on disk")
+
+    // 24i. Large telemetry export (5,000 points)
+    let largeRide = Ride(
+        id: UUID(),
+        date: rideBDate,
+        endDate: rideBDate.addingTimeInterval(10000),
+        device: "LargeTrainer",
+        meters: 50000,
+        seconds: 10000,
+        averagePower: 140,
+        calories: 1400,
+        hasTrack: true
+    )
+    let largePoints: [RideTrackPoint] = (0..<5000).map { idx in
+        RideTrackPoint(t: idx * 2, power: 130 + (idx % 25), speed: 25.0, cadence: 80.0, resistance: 6, heartRate: 135 + (idx % 10), meters: idx * 10, heartRateIsInterpolated: idx % 3 == 0)
+    }
+    let largeTrack = RideTrack(rideID: largeRide.id, points: largePoints)
+    let largeZipURL = tempDir.appendingPathComponent("large-export.zip")
+    var largeReq = AnalyticsExportRequest(scope: .allWorkouts, format: .zip, appVersion: "0.2.0", timeZone: warsawTZ, referenceDate: refDate)
+    largeReq.sections.includeOriginalFITFiles = false
+    let largeResult = try AnalyticsExportService.export(
+        rides: [largeRide],
+        request: largeReq,
+        profileInput: profileInput,
+        destinationURL: largeZipURL,
+        loadTrack: { $0 == largeRide.id ? largeTrack : nil }
+    )
+    let largeZipSize = (try Data(contentsOf: largeZipURL)).count
+    check(largeResult.workoutCount == 1 && largeZipSize > 1000 && largeZipSize < 500_000, "large 5000-point telemetry export compresses cleanly (\(largeZipSize) bytes)")
+}
+
+print("PASS: FTMS parser, split-packet merging, control point, telemetry sanitizer, workout clock/accumulator/recorder, heart rate merger, quality, zones, cardiovascular analytics, enrichment, progress comparisons, FIT/TCX/Analytics export, calendar, streak, persistence, and formatters.")

@@ -32,8 +32,7 @@ struct SurfaceCard<Content: View>: View {
                                 lineWidth: 1
                             )
                     }
-                    .shadow(color: Color.black.opacity(0.035), radius: 2, x: 0, y: 1)
-                    .shadow(color: (tint ?? Color.black).opacity(tint == nil ? 0.065 : 0.08), radius: 12, x: 0, y: 5)
+                    .shadow(color: (tint ?? Color.black).opacity(tint == nil ? 0.06 : 0.075), radius: 8, x: 0, y: 3)
             }
     }
 }

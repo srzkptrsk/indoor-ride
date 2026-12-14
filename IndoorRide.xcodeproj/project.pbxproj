@@ -18,6 +18,7 @@
 		B00000000000000000000205 /* CyclingPhysics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000205 /* CyclingPhysics.swift */; };
 		B00000000000000000000206 /* RidePerformanceAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000206 /* RidePerformanceAnalyzer.swift */; };
 		B00000000000000000000207 /* TelemetrySanitizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000207 /* TelemetrySanitizer.swift */; };
+		B00000000000000000000208 /* HeartRateTrackMerger.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000208 /* HeartRateTrackMerger.swift */; };
 		B00000000000000000000211 /* TrainerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000211 /* TrainerModels.swift */; };
 		B00000000000000000000212 /* TrainerServiceProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000212 /* TrainerServiceProtocol.swift */; };
 		B00000000000000000000213 /* FTMSControlPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000213 /* FTMSControlPoint.swift */; };
@@ -31,7 +32,20 @@
 		B00000000000000000000241 /* MetricFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000241 /* MetricFormatter.swift */; };
 		B00000000000000000000251 /* TCXExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000251 /* TCXExporter.swift */; };
 		B00000000000000000000252 /* FITExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000252 /* FITExporter.swift */; };
+		B00000000000000000000253 /* AnalyticsExportOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000253 /* AnalyticsExportOptions.swift */; };
+		B00000000000000000000254 /* AnalyticsExportSchema.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000254 /* AnalyticsExportSchema.swift */; };
+		B00000000000000000000255 /* AnalyticsAggregator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000255 /* AnalyticsAggregator.swift */; };
+		B00000000000000000000256 /* AnalyticsDocumentBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000256 /* AnalyticsDocumentBuilder.swift */; };
+		B00000000000000000000257 /* AnalyticsCSVSerializer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000257 /* AnalyticsCSVSerializer.swift */; };
+		B00000000000000000000258 /* AnalyticsZIPWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000258 /* AnalyticsZIPWriter.swift */; };
+		B00000000000000000000259 /* AnalyticsExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000259 /* AnalyticsExportService.swift */; };
 		B00000000000000000000262 /* HealthSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000262 /* HealthSyncService.swift */; };
+		B00000000000000000000263 /* HeartRateAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000263 /* HeartRateAPIClient.swift */; };
+		B00000000000000000000264 /* HeartRateEnrichmentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000264 /* HeartRateEnrichmentService.swift */; };
+		B00000000000000000000271 /* HeartRateProfileConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000271 /* HeartRateProfileConfig.swift */; };
+		B00000000000000000000272 /* HeartRateQualityAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000272 /* HeartRateQualityAnalyzer.swift */; };
+		B00000000000000000000273 /* CardiovascularAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000273 /* CardiovascularAnalyzer.swift */; };
+		B00000000000000000000274 /* FitnessProgressAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000274 /* FitnessProgressAnalyzer.swift */; };
 		B00000000000000000000301 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000301 /* Theme.swift */; };
 		B00000000000000000000311 /* SurfaceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000311 /* SurfaceCard.swift */; };
 		B00000000000000000000312 /* MetricTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000312 /* MetricTile.swift */; };
@@ -58,12 +72,21 @@
 		B00000000000000000000514 /* RidePerformanceChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000514 /* RidePerformanceChart.swift */; };
 		B00000000000000000000515 /* HistoryCalendarCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000515 /* HistoryCalendarCard.swift */; };
 		B00000000000000000000516 /* CalendarEmojiSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000516 /* CalendarEmojiSettingsSheet.swift */; };
+		B00000000000000000000517 /* CardiovascularPerformanceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000517 /* CardiovascularPerformanceCard.swift */; };
+		B00000000000000000000518 /* HeartRateZonesCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000518 /* HeartRateZonesCard.swift */; };
+		B00000000000000000000519 /* RidePerformanceChartSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000519 /* RidePerformanceChartSnapshot.swift */; };
 		B00000000000000000000601 /* DevicesViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000601 /* DevicesViewModel.swift */; };
 		B00000000000000000000602 /* DevicePickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000602 /* DevicePickerSheet.swift */; };
 		B00000000000000000000701 /* DiagnosticsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000701 /* DiagnosticsViewModel.swift */; };
 		B00000000000000000000702 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000702 /* DiagnosticsView.swift */; };
 		B00000000000000000000801 /* TrayPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000801 /* TrayPopoverView.swift */; };
 		B00000000000000000000811 /* HealthSyncSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000811 /* HealthSyncSheet.swift */; };
+		B00000000000000000000821 /* ProgressDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000821 /* ProgressDashboardView.swift */; };
+		B00000000000000000000822 /* ComparableWorkoutsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000822 /* ComparableWorkoutsSection.swift */; };
+		B00000000000000000000831 /* AppSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000831 /* AppSettingsView.swift */; };
+		B00000000000000000000832 /* HeartRateSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000832 /* HeartRateSettingsTab.swift */; };
+		B00000000000000000000841 /* AnalyticsExportViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000841 /* AnalyticsExportViewModel.swift */; };
+		B00000000000000000000842 /* AnalyticsExportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000842 /* AnalyticsExportSheet.swift */; };
 		B00000000000000000000901 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000901 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -81,6 +104,7 @@
 		F00000000000000000000205 /* CyclingPhysics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CyclingPhysics.swift; sourceTree = "<group>"; };
 		F00000000000000000000206 /* RidePerformanceAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RidePerformanceAnalyzer.swift; sourceTree = "<group>"; };
 		F00000000000000000000207 /* TelemetrySanitizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetrySanitizer.swift; sourceTree = "<group>"; };
+		F00000000000000000000208 /* HeartRateTrackMerger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateTrackMerger.swift; sourceTree = "<group>"; };
 		F00000000000000000000211 /* TrainerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainerModels.swift; sourceTree = "<group>"; };
 		F00000000000000000000212 /* TrainerServiceProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainerServiceProtocol.swift; sourceTree = "<group>"; };
 		F00000000000000000000213 /* FTMSControlPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FTMSControlPoint.swift; sourceTree = "<group>"; };
@@ -94,7 +118,20 @@
 		F00000000000000000000241 /* MetricFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricFormatter.swift; sourceTree = "<group>"; };
 		F00000000000000000000251 /* TCXExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TCXExporter.swift; sourceTree = "<group>"; };
 		F00000000000000000000252 /* FITExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FITExporter.swift; sourceTree = "<group>"; };
+		F00000000000000000000253 /* AnalyticsExportOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsExportOptions.swift; sourceTree = "<group>"; };
+		F00000000000000000000254 /* AnalyticsExportSchema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsExportSchema.swift; sourceTree = "<group>"; };
+		F00000000000000000000255 /* AnalyticsAggregator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsAggregator.swift; sourceTree = "<group>"; };
+		F00000000000000000000256 /* AnalyticsDocumentBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsDocumentBuilder.swift; sourceTree = "<group>"; };
+		F00000000000000000000257 /* AnalyticsCSVSerializer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsCSVSerializer.swift; sourceTree = "<group>"; };
+		F00000000000000000000258 /* AnalyticsZIPWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsZIPWriter.swift; sourceTree = "<group>"; };
+		F00000000000000000000259 /* AnalyticsExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsExportService.swift; sourceTree = "<group>"; };
 		F00000000000000000000262 /* HealthSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSyncService.swift; sourceTree = "<group>"; };
+		F00000000000000000000263 /* HeartRateAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateAPIClient.swift; sourceTree = "<group>"; };
+		F00000000000000000000264 /* HeartRateEnrichmentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateEnrichmentService.swift; sourceTree = "<group>"; };
+		F00000000000000000000271 /* HeartRateProfileConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateProfileConfig.swift; sourceTree = "<group>"; };
+		F00000000000000000000272 /* HeartRateQualityAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateQualityAnalyzer.swift; sourceTree = "<group>"; };
+		F00000000000000000000273 /* CardiovascularAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardiovascularAnalyzer.swift; sourceTree = "<group>"; };
+		F00000000000000000000274 /* FitnessProgressAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessProgressAnalyzer.swift; sourceTree = "<group>"; };
 		F00000000000000000000301 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		F00000000000000000000311 /* SurfaceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceCard.swift; sourceTree = "<group>"; };
 		F00000000000000000000312 /* MetricTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricTile.swift; sourceTree = "<group>"; };
@@ -121,12 +158,21 @@
 		F00000000000000000000514 /* RidePerformanceChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RidePerformanceChart.swift; sourceTree = "<group>"; };
 		F00000000000000000000515 /* HistoryCalendarCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCalendarCard.swift; sourceTree = "<group>"; };
 		F00000000000000000000516 /* CalendarEmojiSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarEmojiSettingsSheet.swift; sourceTree = "<group>"; };
+		F00000000000000000000517 /* CardiovascularPerformanceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardiovascularPerformanceCard.swift; sourceTree = "<group>"; };
+		F00000000000000000000518 /* HeartRateZonesCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateZonesCard.swift; sourceTree = "<group>"; };
+		F00000000000000000000519 /* RidePerformanceChartSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RidePerformanceChartSnapshot.swift; sourceTree = "<group>"; };
 		F00000000000000000000601 /* DevicesViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicesViewModel.swift; sourceTree = "<group>"; };
 		F00000000000000000000602 /* DevicePickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicePickerSheet.swift; sourceTree = "<group>"; };
 		F00000000000000000000701 /* DiagnosticsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsViewModel.swift; sourceTree = "<group>"; };
 		F00000000000000000000702 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsView.swift; sourceTree = "<group>"; };
 		F00000000000000000000801 /* TrayPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrayPopoverView.swift; sourceTree = "<group>"; };
 		F00000000000000000000811 /* HealthSyncSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSyncSheet.swift; sourceTree = "<group>"; };
+		F00000000000000000000821 /* ProgressDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressDashboardView.swift; sourceTree = "<group>"; };
+		F00000000000000000000822 /* ComparableWorkoutsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComparableWorkoutsSection.swift; sourceTree = "<group>"; };
+		F00000000000000000000831 /* AppSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsView.swift; sourceTree = "<group>"; };
+		F00000000000000000000832 /* HeartRateSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateSettingsTab.swift; sourceTree = "<group>"; };
+		F00000000000000000000841 /* AnalyticsExportViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsExportViewModel.swift; sourceTree = "<group>"; };
+		F00000000000000000000842 /* AnalyticsExportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsExportSheet.swift; sourceTree = "<group>"; };
 		F00000000000000000000901 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -191,6 +237,7 @@
 				G00000000000000000000205 /* Formatting */,
 				G00000000000000000000206 /* Export */,
 				G00000000000000000000207 /* HealthSync */,
+				G00000000000000000000208 /* Analytics */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -205,6 +252,7 @@
 				F00000000000000000000205 /* CyclingPhysics.swift */,
 				F00000000000000000000206 /* RidePerformanceAnalyzer.swift */,
 				F00000000000000000000207 /* TelemetrySanitizer.swift */,
+				F00000000000000000000208 /* HeartRateTrackMerger.swift */,
 			);
 			path = FTMS;
 			sourceTree = "<group>";
@@ -253,16 +301,44 @@
 			children = (
 				F00000000000000000000251 /* TCXExporter.swift */,
 				F00000000000000000000252 /* FITExporter.swift */,
+				G00000000000000000000209 /* Analytics */,
 			);
 			path = Export;
+			sourceTree = "<group>";
+		};
+		G00000000000000000000209 /* Analytics */ = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000253 /* AnalyticsExportOptions.swift */,
+				F00000000000000000000254 /* AnalyticsExportSchema.swift */,
+				F00000000000000000000255 /* AnalyticsAggregator.swift */,
+				F00000000000000000000256 /* AnalyticsDocumentBuilder.swift */,
+				F00000000000000000000257 /* AnalyticsCSVSerializer.swift */,
+				F00000000000000000000258 /* AnalyticsZIPWriter.swift */,
+				F00000000000000000000259 /* AnalyticsExportService.swift */,
+			);
+			path = Analytics;
 			sourceTree = "<group>";
 		};
 		G00000000000000000000207 /* HealthSync */ = {
 			isa = PBXGroup;
 			children = (
 				F00000000000000000000262 /* HealthSyncService.swift */,
+				F00000000000000000000263 /* HeartRateAPIClient.swift */,
+				F00000000000000000000264 /* HeartRateEnrichmentService.swift */,
 			);
 			path = HealthSync;
+			sourceTree = "<group>";
+		};
+		G00000000000000000000208 /* Analytics */ = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000271 /* HeartRateProfileConfig.swift */,
+				F00000000000000000000272 /* HeartRateQualityAnalyzer.swift */,
+				F00000000000000000000273 /* CardiovascularAnalyzer.swift */,
+				F00000000000000000000274 /* FitnessProgressAnalyzer.swift */,
+			);
+			path = Analytics;
 			sourceTree = "<group>";
 		};
 		G00000000000000000000300 /* DesignSystem */ = {
@@ -295,6 +371,9 @@
 				G00000000000000000000701 /* Diagnostics */,
 				G00000000000000000000801 /* MenuBar */,
 				G00000000000000000000810 /* HealthSync */,
+				G00000000000000000000820 /* Progress */,
+				G00000000000000000000830 /* Settings */,
+				G00000000000000000000840 /* AnalyticsExport */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -345,6 +424,9 @@
 				F00000000000000000000513 /* HistoryDaySection.swift */,
 				F00000000000000000000512 /* RideRowCard.swift */,
 				F00000000000000000000514 /* RidePerformanceChart.swift */,
+				F00000000000000000000519 /* RidePerformanceChartSnapshot.swift */,
+				F00000000000000000000517 /* CardiovascularPerformanceCard.swift */,
+				F00000000000000000000518 /* HeartRateZonesCard.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -381,6 +463,33 @@
 				F00000000000000000000811 /* HealthSyncSheet.swift */,
 			);
 			path = HealthSync;
+			sourceTree = "<group>";
+		};
+		G00000000000000000000820 /* Progress */ = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000821 /* ProgressDashboardView.swift */,
+				F00000000000000000000822 /* ComparableWorkoutsSection.swift */,
+			);
+			path = Progress;
+			sourceTree = "<group>";
+		};
+		G00000000000000000000830 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000831 /* AppSettingsView.swift */,
+				F00000000000000000000832 /* HeartRateSettingsTab.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		G00000000000000000000840 /* AnalyticsExport */ = {
+			isa = PBXGroup;
+			children = (
+				F00000000000000000000841 /* AnalyticsExportViewModel.swift */,
+				F00000000000000000000842 /* AnalyticsExportSheet.swift */,
+			);
+			path = AnalyticsExport;
 			sourceTree = "<group>";
 		};
 		G00000000000000000000900 /* Resources */ = {
@@ -471,6 +580,7 @@
 				B00000000000000000000205 /* CyclingPhysics.swift in Sources */,
 				B00000000000000000000206 /* RidePerformanceAnalyzer.swift in Sources */,
 				B00000000000000000000207 /* TelemetrySanitizer.swift in Sources */,
+				B00000000000000000000208 /* HeartRateTrackMerger.swift in Sources */,
 				B00000000000000000000211 /* TrainerModels.swift in Sources */,
 				B00000000000000000000212 /* TrainerServiceProtocol.swift in Sources */,
 				B00000000000000000000213 /* FTMSControlPoint.swift in Sources */,
@@ -484,7 +594,20 @@
 				B00000000000000000000241 /* MetricFormatter.swift in Sources */,
 				B00000000000000000000251 /* TCXExporter.swift in Sources */,
 				B00000000000000000000252 /* FITExporter.swift in Sources */,
+				B00000000000000000000253 /* AnalyticsExportOptions.swift in Sources */,
+				B00000000000000000000254 /* AnalyticsExportSchema.swift in Sources */,
+				B00000000000000000000255 /* AnalyticsAggregator.swift in Sources */,
+				B00000000000000000000256 /* AnalyticsDocumentBuilder.swift in Sources */,
+				B00000000000000000000257 /* AnalyticsCSVSerializer.swift in Sources */,
+				B00000000000000000000258 /* AnalyticsZIPWriter.swift in Sources */,
+				B00000000000000000000259 /* AnalyticsExportService.swift in Sources */,
 				B00000000000000000000262 /* HealthSyncService.swift in Sources */,
+				B00000000000000000000263 /* HeartRateAPIClient.swift in Sources */,
+				B00000000000000000000264 /* HeartRateEnrichmentService.swift in Sources */,
+				B00000000000000000000271 /* HeartRateProfileConfig.swift in Sources */,
+				B00000000000000000000272 /* HeartRateQualityAnalyzer.swift in Sources */,
+				B00000000000000000000273 /* CardiovascularAnalyzer.swift in Sources */,
+				B00000000000000000000274 /* FitnessProgressAnalyzer.swift in Sources */,
 				B00000000000000000000301 /* Theme.swift in Sources */,
 				B00000000000000000000311 /* SurfaceCard.swift in Sources */,
 				B00000000000000000000312 /* MetricTile.swift in Sources */,
@@ -510,6 +633,15 @@
 				B00000000000000000000513 /* HistoryDaySection.swift in Sources */,
 				B00000000000000000000514 /* RidePerformanceChart.swift in Sources */,
 				B00000000000000000000515 /* HistoryCalendarCard.swift in Sources */,
+				B00000000000000000000517 /* CardiovascularPerformanceCard.swift in Sources */,
+				B00000000000000000000518 /* HeartRateZonesCard.swift in Sources */,
+				B00000000000000000000519 /* RidePerformanceChartSnapshot.swift in Sources */,
+				B00000000000000000000821 /* ProgressDashboardView.swift in Sources */,
+				B00000000000000000000822 /* ComparableWorkoutsSection.swift in Sources */,
+				B00000000000000000000831 /* AppSettingsView.swift in Sources */,
+				B00000000000000000000832 /* HeartRateSettingsTab.swift in Sources */,
+				B00000000000000000000841 /* AnalyticsExportViewModel.swift in Sources */,
+				B00000000000000000000842 /* AnalyticsExportSheet.swift in Sources */,
 				B00000000000000000000516 /* CalendarEmojiSettingsSheet.swift in Sources */,
 				B00000000000000000000601 /* DevicesViewModel.swift in Sources */,
 				B00000000000000000000602 /* DevicePickerSheet.swift in Sources */,
